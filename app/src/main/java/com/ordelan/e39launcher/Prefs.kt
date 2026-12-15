@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -21,12 +22,13 @@ data class LauncherSettings(
     val theme: LauncherTheme = LauncherTheme.MOTORSPORT,
     val obdAddress: String? = null,
     val trip: TripState = TripState(),
-    val mode: ThemeMode = ThemeMode.NIGHT,
+    val mode: ThemeMode = ThemeMode.AUTO,
     val wallpaper: Boolean = false,
     val startupAnim: Boolean = true,
     val fullscreen: Boolean = true,
     val odoBaseKm: Double? = null,
     val odoMeters: Double = 0.0,
+    val serviceKm: Double? = null,
 )
 
 private val Context.store by preferencesDataStore("launcher")
@@ -42,6 +44,8 @@ private val STARTUP_ANIM = booleanPreferencesKey("startup_anim")
 private val FULLSCREEN = booleanPreferencesKey("fullscreen")
 private val ODO_BASE_KM = doublePreferencesKey("odo_base_km")
 private val ODO_METERS = doublePreferencesKey("odo_meters")
+private val SERVICE_KM = doublePreferencesKey("service_km")
+private val TRIP_MAX = floatPreferencesKey("trip_max_mps")
 private inline fun <reified T : Enum<T>> Preferences.enum(key: Preferences.Key<String>, default: T): T =
     enumValues<T>().firstOrNull { it.name == this[key] } ?: default
 private fun slotKey(i: Int) = stringPreferencesKey("shortcut_$i")
@@ -54,13 +58,14 @@ class Prefs(private val context: Context) {
             clock24 = p[CLOCK24] ?: true,
             theme = p.enum(THEME, LauncherTheme.MOTORSPORT),
             obdAddress = p[OBD_ADDRESS],
-            trip = TripState(p[TRIP_METERS] ?: 0.0, p[TRIP_MS] ?: 0L),
-            mode = p.enum(MODE, ThemeMode.NIGHT),
+            trip = TripState(p[TRIP_METERS] ?: 0.0, p[TRIP_MS] ?: 0L, p[TRIP_MAX] ?: 0f),
+            mode = p.enum(MODE, ThemeMode.AUTO),
             wallpaper = p[WALLPAPER] ?: false,
             startupAnim = p[STARTUP_ANIM] ?: true,
             fullscreen = p[FULLSCREEN] ?: true,
             odoBaseKm = p[ODO_BASE_KM],
             odoMeters = p[ODO_METERS] ?: 0.0,
+            serviceKm = p[SERVICE_KM],
         )
     }
 
@@ -80,6 +85,7 @@ class Prefs(private val context: Context) {
     suspend fun setTrip(value: TripState) = context.store.edit {
         it[TRIP_METERS] = value.meters
         it[TRIP_MS] = value.movingMs
+        it[TRIP_MAX] = value.maxMps
     }
     suspend fun setTheme(value: LauncherTheme) = context.store.edit { it[THEME] = value.name }
     suspend fun setMode(value: ThemeMode) = context.store.edit { it[MODE] = value.name }
@@ -88,5 +94,6 @@ class Prefs(private val context: Context) {
     suspend fun setFullscreen(value: Boolean) = context.store.edit { it[FULLSCREEN] = value }
     /** Starting odometer typed by the user; distance driven restarts from zero. */
     suspend fun setOdometer(km: Double) = context.store.edit { it[ODO_BASE_KM] = km; it[ODO_METERS] = 0.0 }
+    suspend fun setServiceKm(km: Double) = context.store.edit { it[SERVICE_KM] = km }
     suspend fun setOdoMeters(value: Double) = context.store.edit { it[ODO_METERS] = value }
 }

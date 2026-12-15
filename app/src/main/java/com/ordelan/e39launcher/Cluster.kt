@@ -22,6 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +60,14 @@ import kotlin.math.sin
 val MLightBlue = Color(0xFF81C4FF)
 val MBlue = Color(0xFF0066B1)
 val MRed = Color(0xFFE7222E)
+
+/** 1 normally; pulses between 1 and 0.25 while [on]. */
+@Composable
+fun blinkAlpha(on: Boolean): Float {
+    val t = rememberInfiniteTransition(label = "blink")
+    val a by t.animateFloat(1f, 0.25f, infiniteRepeatable(tween(350), RepeatMode.Reverse), label = "a")
+    return if (on) a else 1f
+}
 
 fun gaugeFraction(value: Float?, max: Float): Float = ((value ?: 0f) / max).coerceIn(0f, 1f)
 
@@ -139,6 +151,8 @@ fun ArcGauge(
             sweeping = false
         }
     }
+    val inRed = !sweeping && redFrom != null && (value ?: 0f) >= redFrom
+    val flash = blinkAlpha(inRed) // shift light: the tach arc pulses in the red zone
     val label = TextStyle(color = Pal.text, fontSize = 13.sp)
     Box(modifier, contentAlignment = BiasAlignment(if (mirrored) -0.15f else 0.15f, 0f)) {
         Canvas(Modifier.fillMaxSize()) {
@@ -160,8 +174,8 @@ fun ArcGauge(
             val f = gaugeFraction(shown, max)
             if (shown != null && f > 0f) {
                 val c = if (redFrom != null && shown >= redFrom) MRed else accent
-                drawArc(c.copy(alpha = 0.3f), start, sweep * f, false, topLeft, box, style = Stroke(stroke * 2.4f, cap = StrokeCap.Round))
-                drawArc(c, start, sweep * f, false, topLeft, box, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawArc(c.copy(alpha = 0.3f * flash), start, sweep * f, false, topLeft, box, style = Stroke(stroke * 2.4f, cap = StrokeCap.Round))
+                drawArc(c.copy(alpha = flash), start, sweep * f, false, topLeft, box, style = Stroke(stroke, cap = StrokeCap.Round))
             }
             var v = 0f
             while (v <= max + 0.001f) {
@@ -208,7 +222,14 @@ fun ClusterCenter(
     }
     val coolant = vehicle.coolantTemperature?.roundToInt()?.let { "$it°C" } ?: "--"
     val battery = vehicle.batteryVoltage?.let { "%.1fV".format(Locale.ROOT, it) } ?: "--"
-    Text("COOLANT $coolant    BATT $battery", color = Pal.text.copy(alpha = 0.8f), fontSize = 13.sp)
+    val hot = coolantAlert(vehicle)
+    val low = batteryAlert(vehicle)
+    val blink = blinkAlpha(hot || low)
+    Text(
+        "COOLANT $coolant    BATT $battery",
+        color = if (hot || low) MRed.copy(alpha = blink) else Pal.text.copy(alpha = 0.8f),
+        fontSize = 13.sp, fontWeight = if (hot || low) FontWeight.Bold else null,
+    )
     // Hold to reset, like a car's trip button; the Settings screen has a plain button too.
     Text(
         "TRIP ${tripText(trip)}", color = Pal.text.copy(alpha = 0.8f), fontSize = 13.sp,

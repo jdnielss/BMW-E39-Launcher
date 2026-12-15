@@ -20,3 +20,9 @@ interface VehicleAdapter {
     suspend fun connect()
     suspend fun disconnect()
 }
+
+const val COOLANT_ALERT_C = 105f
+const val BATTERY_ALERT_V = 11.8f
+
+fun coolantAlert(v: VehicleTelemetry) = (v.coolantTemperature ?: 0f) > COOLANT_ALERT_C
+fun batteryAlert(v: VehicleTelemetry) = (v.batteryVoltage ?: BATTERY_ALERT_V) < BATTERY_ALERT_V

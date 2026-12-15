@@ -29,13 +29,17 @@ import kotlin.math.roundToInt
 /** Second home page (swipe left): car data. Anything the car does not report shows `--`. */
 @Composable
 fun CarInfoScreen(settings: LauncherSettings, vehicle: VehicleTelemetry, trip: TripState, odometerKm: Double?) {
+    val oil = oilRemainingKm(odometerKm, settings.serviceKm)
     val cards = listOf(
-        Triple("ODOMETER (EST.)", odometerKm?.let { "%,.0f".format(Locale.ROOT, it) } ?: "--", if (odometerKm == null) "set in Settings" else "km"),
-        Triple("TRIP", "%.1f".format(Locale.ROOT, trip.meters / 1000), "km"),
-        Triple("FUEL", vehicle.fuelLevel?.roundToInt()?.toString() ?: "--", "%"),
-        Triple("COOLANT", vehicle.coolantTemperature?.roundToInt()?.toString() ?: "--", "°C"),
-        Triple("OIL", vehicle.oilTemperature?.roundToInt()?.toString() ?: "--", "°C"),
-        Triple("BATTERY", vehicle.batteryVoltage?.let { "%.1f".format(Locale.ROOT, it) } ?: "--", "V"),
+        Card("ODOMETER (EST.)", odometerKm?.let { "%,.0f".format(Locale.ROOT, it) } ?: "--", if (odometerKm == null) "set in Settings" else "km"),
+        Card("TRIP", "%.1f".format(Locale.ROOT, trip.meters / 1000), "km"),
+        Card("FUEL", vehicle.fuelLevel?.roundToInt()?.toString() ?: "--", "%"),
+        Card("COOLANT", vehicle.coolantTemperature?.roundToInt()?.toString() ?: "--", "°C", coolantAlert(vehicle)),
+        Card("OIL", vehicle.oilTemperature?.roundToInt()?.toString() ?: "--", "°C"),
+        Card("BATTERY", vehicle.batteryVoltage?.let { "%.1f".format(Locale.ROOT, it) } ?: "--", "V", batteryAlert(vehicle)),
+        Card("OIL SERVICE", oil?.let { if (it < 0) "OVERDUE" else "%,.0f".format(Locale.ROOT, it) } ?: "--", if (oil == null) "set in Settings" else "km left", oil != null && oil < 0),
+        Card("AVG SPEED", avgKmh(trip)?.roundToInt()?.toString() ?: "--", "km/h"),
+        Card("MAX SPEED", (trip.maxMps * 3.6f).roundToInt().toString(), "km/h"),
     )
     Column(
         Modifier.fillMaxSize().mBackground(settings).safeDrawingPadding().padding(12.dp),
@@ -48,20 +52,24 @@ fun CarInfoScreen(settings: LauncherSettings, vehicle: VehicleTelemetry, trip: T
         }
         cards.chunked(3).forEach { row ->
             Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                row.forEach { (label, value, unit) -> InfoCard(label, value, unit, Modifier.weight(1f)) }
+                row.forEach { InfoCard(it, Modifier.weight(1f)) }
             }
         }
     }
 }
 
+private data class Card(val label: String, val value: String, val unit: String, val alert: Boolean = false)
+
 @Composable
-private fun InfoCard(label: String, value: String, unit: String, modifier: Modifier) =
-    Box(modifier.fillMaxSize().clip(CardShape).background(Pal.surface.copy(alpha = 0.9f)), Alignment.Center) {
+private fun InfoCard(c: Card, modifier: Modifier) {
+    val blink = blinkAlpha(c.alert)
+    Box(modifier.fillMaxSize().clip(CardShape).background(if (c.alert) MRed.copy(alpha = 0.25f * blink) else Pal.surface.copy(alpha = 0.9f)), Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, color = Pal.text.copy(alpha = 0.7f), fontSize = 14.sp)
-            Readout(value, unit, 44)
+            Text(c.label, color = Pal.text.copy(alpha = 0.7f), fontSize = 14.sp)
+            Readout(c.value, c.unit, if (c.value.length > 5) 30 else 40)
         }
     }
+}
 
 @Composable
 fun PageDots(current: Int, count: Int, modifier: Modifier = Modifier) =

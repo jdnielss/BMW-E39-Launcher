@@ -54,6 +54,8 @@ class ThemeTest {
 
     @Test
     fun fixedModesIgnoreTheClock() {
+        assertEquals(true, isNight(ThemeMode.SYSTEM, 12, systemDark = true))
+        assertEquals(false, isNight(ThemeMode.SYSTEM, 3, systemDark = false))
         assertEquals(true, isNight(ThemeMode.NIGHT, 12))
         assertEquals(false, isNight(ThemeMode.DAY, 23))
     }

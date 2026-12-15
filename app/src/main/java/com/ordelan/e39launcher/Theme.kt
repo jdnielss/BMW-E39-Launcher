@@ -11,17 +11,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 enum class LauncherTheme(val label: String) { OEM_AMBER("OEM Amber"), MOTORSPORT("Motorsport"), MONOCHROME("Monochrome") }
-enum class ThemeMode(val label: String) { AUTO("Auto (06:00-18:00 day)"), DAY("Day"), NIGHT("Night") }
+enum class ThemeMode(val label: String) { AUTO("Auto (sunrise/sunset)"), SYSTEM("System (Android day/night)"), DAY("Day"), NIGHT("Night") }
 
 class Palette(val accent: Color, val background: Color, val surface: Color, val text: Color, val onAccent: Color, val night: Boolean)
 
 val CardShape = RoundedCornerShape(6.dp)
 
-/** Auto has no ambient-light or headlight signal offline, so it follows the clock. */
-fun isNight(mode: ThemeMode, hour: Int): Boolean = when (mode) {
+/** Auto follows sunrise/sunset at the last GPS position (06:00-18:00 until the first fix). System follows Android's day/night flag, which a head unit may drive from the headlight signal. */
+fun isNight(mode: ThemeMode, hour: Int, systemDark: Boolean = false, sunUp: Boolean? = null): Boolean = when (mode) {
     ThemeMode.NIGHT -> true
     ThemeMode.DAY -> false
-    ThemeMode.AUTO -> hour < 6 || hour >= 18
+    ThemeMode.AUTO -> if (sunUp != null) !sunUp else hour < 6 || hour >= 18 // no GPS fix yet: fixed hours
+    ThemeMode.SYSTEM -> systemDark
 }
 
 fun palette(theme: LauncherTheme, night: Boolean): Palette {

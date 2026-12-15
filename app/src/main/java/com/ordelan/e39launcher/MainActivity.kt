@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -43,21 +44,17 @@ import java.time.LocalTime
 
 private inline fun <reified T : Enum<T>> T.next(): T = enumValues<T>().let { it[(ordinal + 1) % it.size] }
 
-private enum class Screen { DASHBOARD, MENU, DRAWER, OBD, DIAGNOSTICS, SETTINGS }
+private enum class Screen { DASHBOARD, DRAWER, OBD, DIAGNOSTICS, SETTINGS }
 
 class MainActivity : ComponentActivity() {
     private val prefs by lazy { Prefs(applicationContext) }
     private var apps by mutableStateOf(emptyList<AppEntry>())
     private var homes by mutableStateOf(emptyList<HomeApp>())
     private var isDefault by mutableStateOf(false)
-    private val gps by lazy { GpsSpeed(applicationContext).also { it.onFix = ::onFix } }
-    private var trip by mutableStateOf(TripState())
-    private var odo by mutableStateOf(TripState())
-    private var tripLoaded = false
+    private val trip get() = TripService.trip
+    private val odo get() = TripService.odo
     private var fullscreenOn = true
     private var homePresses by mutableIntStateOf(0)
-    private var prevFix: Fix? = null
-    private var lastTripSave = 0L
     private var gpsGranted by mutableStateOf(false)
     private val locationPermissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     private val requestLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshGps() }
@@ -82,40 +79,28 @@ class MainActivity : ComponentActivity() {
             val settings = loaded
             var hour by remember { mutableIntStateOf(LocalTime.now().hour) }
             LaunchedEffect(Unit) { while (true) { delay(60_000); hour = LocalTime.now().hour } }
-            E39Theme(palette(settings?.theme ?: LauncherTheme.MOTORSPORT, isNight(settings?.mode ?: ThemeMode.NIGHT, hour))) {
+            val systemDark = isSystemInDarkTheme()
+            val sun = TripService.lastFix?.let { sunUp(it.lat, it.lon, System.currentTimeMillis()) }
+            E39Theme(palette(settings?.theme ?: LauncherTheme.MOTORSPORT, isNight(settings?.mode ?: ThemeMode.AUTO, hour, systemDark, sun))) {
                 if (settings == null) return@E39Theme
                 val scope = rememberCoroutineScope()
-                val pager = rememberPagerState { 2 + appPageCount(apps.size) } // cluster, car info, then app pages
-                LaunchedEffect(homePresses) { if (homePresses > 0) pager.scrollToPage(0) }
+                val pager = rememberPagerState(initialPage = 1) { 3 + appPageCount(apps.size) } // menu, cluster, car info, then app pages
+                LaunchedEffect(homePresses) { if (homePresses > 0) pager.scrollToPage(1) }
                 LaunchedEffect(settings.fullscreen) { fullscreenOn = settings.fullscreen; applyFullscreen() }
                 var splash by remember { mutableStateOf(settings.startupAnim && !BootState.shown) }
                 LaunchedEffect(Unit) { BootState.shown = true }
                 LaunchedEffect(splash) { if (!splash) GaugeSweep.go = true }
+                val obdKmh = obd.telemetry.speedKmh
+                LaunchedEffect(obdKmh) { obdKmh?.let { TripService.obdSpeed(applicationContext, it) } }
                 Box(Modifier.fillMaxSize()) {
-                // Back climbs one level: sub-screen -> menu -> dashboard.
+                // Back leaves a sub-screen; the pager stays on the menu page it was opened from.
                 BackHandler(screen != Screen.DASHBOARD) {
                     pickSlot = null
-                    screen = if (screen == Screen.MENU) Screen.DASHBOARD else Screen.MENU
+                    screen = Screen.DASHBOARD
                 }
                 when (screen) {
                     Screen.DASHBOARD -> Box(Modifier.fillMaxSize()) {
-                    HorizontalPager(pager, Modifier.fillMaxSize()) { page -> if (page == 0) DashboardScreen(
-                        settings,
-                        speedKmh = gps.speedKmh,
-                        gpsGranted = gpsGranted,
-                        vehicle = obd.telemetry,
-                        trip = trip,
-                        onResetTrip = ::resetTrip,
-                        onEnableGps = { requestLocation.launch(locationPermissions) },
-                        onMenu = { screen = Screen.MENU },
-                    ) else if (page == 1) CarInfoScreen(settings, obd.telemetry, trip, odometerKm(settings.odoBaseKm, odo.meters))
-                    else AppsPage(
-                        settings, visibleApps(apps, "", settings.favorites).chunked(APPS_PER_PAGE).getOrElse(page - 2) { emptyList() },
-                        onLaunch = ::launchApp, onToggleFavorite = { scope.launch { prefs.toggleFavorite(it) } },
-                    ) }
-                    PageDots(pager.currentPage, pager.pageCount, Modifier.align(Alignment.BottomCenter))
-                    }
-                    Screen.MENU -> MenuScreen(
+                    HorizontalPager(pager, Modifier.fillMaxSize()) { page -> if (page == 0) MenuScreen(
                         settings, apps,
                         onLaunch = ::launchApp,
                         onAssign = { pickSlot = it; screen = Screen.DRAWER },
@@ -123,14 +108,28 @@ class MainActivity : ComponentActivity() {
                         onObd = { screen = Screen.OBD },
                         onDiagnostics = { screen = Screen.DIAGNOSTICS; refreshReport() },
                         onSettings = { screen = Screen.SETTINGS },
-                    )
+                    ) else if (page == 1) DashboardScreen(
+                        settings,
+                        speedKmh = TripService.gps?.speedKmh,
+                        gpsGranted = gpsGranted,
+                        vehicle = obd.telemetry,
+                        trip = trip,
+                        onResetTrip = ::resetTrip,
+                        onEnableGps = { requestLocation.launch(locationPermissions) },
+                    ) else if (page == 2) CarInfoScreen(settings, obd.telemetry, trip, odometerKm(settings.odoBaseKm, odo.meters))
+                    else AppsPage(
+                        settings, visibleApps(apps, "", settings.favorites).chunked(APPS_PER_PAGE).getOrElse(page - 3) { emptyList() },
+                        onLaunch = ::launchApp, onToggleFavorite = { scope.launch { prefs.toggleFavorite(it) } },
+                    ) }
+                    PageDots(pager.currentPage, pager.pageCount, Modifier.align(Alignment.BottomCenter))
+                    }
                     Screen.DRAWER -> DrawerScreen(
                         apps, settings.favorites, pickSlot,
                         onTap = { pkg ->
                             val slot = pickSlot
                             if (slot != null) {
                                 scope.launch { prefs.setShortcut(slot, pkg) }
-                                pickSlot = null; screen = Screen.MENU
+                                pickSlot = null; screen = Screen.DASHBOARD
                             } else launchApp(pkg)
                         },
                         onToggleFavorite = { scope.launch { prefs.toggleFavorite(it) } },
@@ -147,7 +146,7 @@ class MainActivity : ComponentActivity() {
                         onSave = { report?.let { text -> lifecycleScope.launch { reportStatus = withContext(Dispatchers.IO) { saveReport(applicationContext, text) } } } },
                     )
                     Screen.SETTINGS -> SettingsScreen(
-                        settings, isDefault = isDefault, otherHomes = homes, diagnostics = diagnostics(),
+                        settings, isDefault = isDefault, otherHomes = homes, diagnostics = diagnostics(), version = version(),
                         onClock24 = { scope.launch { prefs.setClock24(it) } },
                         onTheme = { scope.launch { prefs.setTheme(settings.theme.next()) } },
                         onMode = { scope.launch { prefs.setMode(settings.mode.next()) } },
@@ -155,7 +154,8 @@ class MainActivity : ComponentActivity() {
                         onStartupAnim = { scope.launch { prefs.setStartupAnim(it) } },
                         onFullscreen = { scope.launch { prefs.setFullscreen(it) } },
                         odometerKm = odometerKm(settings.odoBaseKm, odo.meters),
-                        onOdometer = { km -> odo = TripState(); scope.launch { prefs.setOdometer(km) } },
+                        onOdometer = { km -> TripService.odo = TripState(); scope.launch { prefs.setOdometer(km) } },
+                        onOilChanged = { odometerKm(settings.odoBaseKm, odo.meters)?.let { km -> scope.launch { prefs.setServiceKm(km) } } },
                         onClearShortcut = { scope.launch { prefs.setShortcut(it, null) } },
                         onResetTrip = ::resetTrip,
                         onChooseDefault = { open(Intent(Settings.ACTION_HOME_SETTINGS)) },
@@ -179,7 +179,7 @@ class MainActivity : ComponentActivity() {
     // The GPS listener only runs while visible, so a parked or sleeping unit does no work.
     override fun onStart() {
         super.onStart()
-        if (!tripLoaded) lifecycleScope.launch { val s = prefs.settings.first(); trip = s.trip; odo = TripState(s.odoMeters); tripLoaded = true }
+        lifecycleScope.launch { TripService.load(prefs) }
         refreshGps()
         startObd()
     }
@@ -194,24 +194,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun onFix(f: Fix) {
-        if (!tripLoaded) return
-        trip = advance(trip, prevFix, f)
-        odo = advance(odo, prevFix, f)
-        prevFix = f
-        val now = System.currentTimeMillis()
-        if (now - lastTripSave > 30_000) { lastTripSave = now; saveTrip() }
-    }
-
-    private fun saveTrip() {
-        val t = trip
-        val o = odo.meters
-        lifecycleScope.launch { prefs.setTrip(t); prefs.setOdoMeters(o) }
-    }
-
     private fun resetTrip() {
-        trip = TripState()
-        saveTrip()
+        TripService.trip = TripState()
+        lifecycleScope.launch { prefs.setTrip(TripState()) }
     }
 
     // Sticky immersive: bars stay hidden; an edge swipe shows them briefly. Vendor-drawn bars may ignore this.
@@ -245,16 +230,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        gps.stop()
-        saveTrip()
-        prevFix = null
         obd.stop()
         super.onStop()
     }
 
     private fun refreshGps() {
         gpsGranted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (gpsGranted) gps.start()
+        if (gpsGranted) TripService.start(this)
     }
 
     // Refresh platform state after returning from other apps or Settings.
@@ -289,10 +271,15 @@ class MainActivity : ComponentActivity() {
             HomeApp(it.activityInfo.packageName, it.activityInfo.name, it.loadLabel(packageManager).toString(), it.priority)
         }
 
+    private fun version(): String = runCatching {
+        val p = packageManager.getPackageInfo(packageName, 0)
+        "${p.versionName} (build ${androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(p)})"
+    }.getOrDefault("?")
+
     private fun diagnostics(): String {
         val m = resources.displayMetrics
         return """
-            v0.9.3 · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
+            v${version()} · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
             ${Build.MANUFACTURER} ${Build.MODEL} / ${Build.DEVICE}
             ABI ${Build.SUPPORTED_ABIS.joinToString()}
             Display ${m.widthPixels}×${m.heightPixels} px, ${m.densityDpi} dpi

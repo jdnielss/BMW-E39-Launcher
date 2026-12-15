@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -124,6 +126,7 @@ fun SettingsScreen(
     isDefault: Boolean,
     otherHomes: List<HomeApp>,
     diagnostics: String,
+    version: String,
     onClock24: (Boolean) -> Unit,
     onTheme: () -> Unit,
     onMode: () -> Unit,
@@ -132,6 +135,7 @@ fun SettingsScreen(
     onFullscreen: (Boolean) -> Unit,
     odometerKm: Double?,
     onOdometer: (Double) -> Unit,
+    onOilChanged: () -> Unit,
     onClearShortcut: (Int) -> Unit,
     onResetTrip: () -> Unit,
     onChooseDefault: () -> Unit,
@@ -154,6 +158,9 @@ fun SettingsScreen(
         )
         Button({ odo.toDoubleOrNull()?.let { onOdometer(it); odo = "" } }, Modifier.heightIn(min = 48.dp), shape = CardShape) { Text("Set") }
     }
+    val oil = oilRemainingKm(odometerKm, settings.serviceKm)
+    Text("Oil change every ${OIL_INTERVAL_KM.toInt()} km: ${oil?.let { if (it < 0) "overdue by %,.0f km".format(Locale.ROOT, -it) else "%,.0f km left".format(Locale.ROOT, it) } ?: "set the odometer, then mark the last change"}", color = Pal.text)
+    if (odometerKm != null) Action("Oil changed now (at ${"%,.0f".format(Locale.ROOT, odometerKm)} km)", onOilChanged)
     SLOT_LABELS.forEachIndexed { i, label ->
         if (settings.shortcuts[i] != null) Action("Clear $label shortcut") { onClearShortcut(i) }
     }
@@ -164,6 +171,20 @@ fun SettingsScreen(
     otherHomes.forEach { Action("Open ${it.label}") { onOpenHome(it) } }
     Action("Android settings", onAndroidSettings)
     Action("App info / uninstall", onAppInfo)
+    Text("ABOUT", color = Pal.accent, modifier = Modifier.padding(top = 8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        MLogo(Modifier.height(28.dp).width(80.dp))
+        Column {
+            Text("E39 Motorsport Launcher", color = Pal.text, fontWeight = FontWeight.Bold)
+            Text("Version $version", color = Pal.text)
+        }
+    }
+    Text(
+        "Home launcher for the BMW E39 head unit (ZQ9109S-4G). Cluster-style speedometer and tachometer, car info, trip computer, read-only OBD-II.\n" +
+            "Open source, MIT license: github.com/jdnielss/BMW-E39-Launcher\n" +
+            "Not affiliated with BMW AG. Readings are for information only; the instrument cluster is the reference.",
+        color = Pal.text.copy(alpha = 0.8f),
+    )
     Text(diagnostics, color = Pal.text, modifier = Modifier.padding(top = 8.dp))
 }
 

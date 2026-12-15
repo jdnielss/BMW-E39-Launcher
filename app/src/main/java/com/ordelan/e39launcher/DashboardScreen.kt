@@ -56,7 +56,6 @@ fun DashboardScreen(
     trip: TripState,
     onResetTrip: () -> Unit,
     onEnableGps: () -> Unit,
-    onMenu: () -> Unit,
 ) {
     val glow = Pal.accent
     // GPS is preferred; the OBD speed only fills in when there is no fix.
@@ -81,11 +80,6 @@ fun DashboardScreen(
             Spacer(Modifier.width(10.dp))
             Text("E39 MOTORSPORT", color = Pal.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic, modifier = Modifier.weight(1f))
             Clock(settings.clock24)
-            Spacer(Modifier.width(12.dp))
-            Box(
-                Modifier.size(48.dp).clip(CardShape).background(Pal.surface.copy(alpha = 0.9f)).clickable(onClick = onMenu),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Default.Settings, contentDescription = "Menu", tint = Pal.accent, modifier = Modifier.size(28.dp)) }
         }
         Row(Modifier.weight(1f).fillMaxWidth()) {
             ArcGauge(speed, 300f, 50f, 10f, mirrored = false, redFrom = null, Modifier.weight(0.36f).fillMaxSize()) {

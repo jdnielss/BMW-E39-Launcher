@@ -19,7 +19,19 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Stable signing key (skipped when the secret is missing, e.g. pull requests from forks)
+        env:
+          KEYSTORE_B64: ${{ secrets.E39_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/e39.jks"
+            echo "E39_KEYSTORE_FILE=$RUNNER_TEMP/e39.jks" >> "$GITHUB_ENV"
+          fi
       - name: Test, lint, build
+        env:
+          E39_KEYSTORE_PASSWORD: ${{ secrets.E39_KEYSTORE_PASSWORD }}
+          E39_KEY_ALIAS: e39
+          E39_KEY_PASSWORD: ${{ secrets.E39_KEYSTORE_PASSWORD }}
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - name: Name the APK
         run: |

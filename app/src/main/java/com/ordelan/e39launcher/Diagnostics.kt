@@ -79,6 +79,7 @@ fun deviceInfo(context: Context): String {
         ABI ${Build.SUPPORTED_ABIS.joinToString()}
         Display ${m.widthPixels}x${m.heightPixels} px, ${m.densityDpi} dpi
         Features: $features
+        System night mode: ${(context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES}
     """.trimIndent()
 }
 
