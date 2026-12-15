@@ -29,6 +29,8 @@ data class LauncherSettings(
     val odoBaseKm: Double? = null,
     val odoMeters: Double = 0.0,
     val serviceKm: Double? = null,
+    val lastLat: Double? = null,
+    val lastLon: Double? = null,
 )
 
 private val Context.store by preferencesDataStore("launcher")
@@ -44,6 +46,8 @@ private val STARTUP_ANIM = booleanPreferencesKey("startup_anim")
 private val FULLSCREEN = booleanPreferencesKey("fullscreen")
 private val ODO_BASE_KM = doublePreferencesKey("odo_base_km")
 private val ODO_METERS = doublePreferencesKey("odo_meters")
+private val LAST_LAT = doublePreferencesKey("last_lat")
+private val LAST_LON = doublePreferencesKey("last_lon")
 private val SERVICE_KM = doublePreferencesKey("service_km")
 private val TRIP_MAX = floatPreferencesKey("trip_max_mps")
 private inline fun <reified T : Enum<T>> Preferences.enum(key: Preferences.Key<String>, default: T): T =
@@ -66,6 +70,8 @@ class Prefs(private val context: Context) {
             odoBaseKm = p[ODO_BASE_KM],
             odoMeters = p[ODO_METERS] ?: 0.0,
             serviceKm = p[SERVICE_KM],
+            lastLat = p[LAST_LAT],
+            lastLon = p[LAST_LON],
         )
     }
 
@@ -94,6 +100,7 @@ class Prefs(private val context: Context) {
     suspend fun setFullscreen(value: Boolean) = context.store.edit { it[FULLSCREEN] = value }
     /** Starting odometer typed by the user; distance driven restarts from zero. */
     suspend fun setOdometer(km: Double) = context.store.edit { it[ODO_BASE_KM] = km; it[ODO_METERS] = 0.0 }
+    suspend fun setLastPosition(lat: Double, lon: Double) = context.store.edit { it[LAST_LAT] = lat; it[LAST_LON] = lon }
     suspend fun setServiceKm(km: Double) = context.store.edit { it[SERVICE_KM] = km }
     suspend fun setOdoMeters(value: Double) = context.store.edit { it[ODO_METERS] = value }
 }

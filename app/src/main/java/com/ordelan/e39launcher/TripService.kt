@@ -118,6 +118,7 @@ class TripService : Service() {
             if (loaded) return // another caller finished while this one was reading
             trip = s.trip
             odo = TripState(s.odoMeters)
+            if (lastFix == null && s.lastLat != null && s.lastLon != null) lastFix = Fix(s.lastLat, s.lastLon, 0f, 0L) // so Auto theme knows the sun right after boot
             loaded = true
         }
 
@@ -125,8 +126,9 @@ class TripService : Service() {
         private fun save(context: Context) {
             val t = trip
             val o = odo.meters
+            val pos = lastFix
             val p = Prefs(context)
-            CoroutineScope(Dispatchers.IO).launch { p.setTrip(t); p.setOdoMeters(o) }
+            CoroutineScope(Dispatchers.IO).launch { p.setTrip(t); p.setOdoMeters(o); pos?.let { p.setLastPosition(it.lat, it.lon) } }
         }
     }
 }
