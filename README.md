@@ -59,5 +59,8 @@ Kotlin, Jetpack Compose (Material 3), DataStore, Android `LocationManager`, `Med
 - System boot logo, radio, DSP, steering-wheel and CAN integration need vendor APIs and are out of scope (SPEC §4, R&D items).
 - Play position/duration in the media panel, fuel level, trip computer: not implemented.
 
+## License
+The source code is released under the [MIT License](LICENSE). Use it at your own risk: this software replaces your car's home screen and talks to the OBD port.
+
 ## Trademarks
-BMW and the BMW M logo are trademarks of BMW AG. This is an unofficial hobby project, not affiliated with or endorsed by BMW. The M-style artwork is for personal use on the author's own car.
+BMW and the BMW M logo are trademarks of BMW AG. This is an unofficial hobby project, not affiliated with or endorsed by BMW. The MIT license covers the code only, not the BMW name or the M-style artwork; those stay with their owners and are used here for personal use on the author's own car.
