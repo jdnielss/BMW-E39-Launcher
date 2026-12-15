@@ -59,7 +59,7 @@ fun MenuScreen(
 ) = Page("MENU") {
     Row(Modifier.fillMaxWidth().height(72.dp), Arrangement.spacedBy(8.dp)) {
         SLOT_LABELS.forEachIndexed { i, label ->
-            val pkg = settings.shortcuts[i] ?: if (i == 0) defaultNavApp(apps) else null
+            val pkg = settings.shortcuts[i] ?: defaultSlotApp(i, apps)
             val app = apps.firstOrNull { it.packageName == pkg }
             Tile(
                 description = "$label ${app?.label ?: "(hold to assign)"}", modifier = Modifier.weight(1f),

@@ -1,5 +1,32 @@
 # Device compatibility: ZQ9109S-4G (Phase 0)
 
+## Verified device facts
+Read from the unit over SSH (Termux, no root, read-only commands), Dec 2026.
+
+| Item | Value |
+|---|---|
+| Model / SoC | ZQ9109S-4G (`alps`, `k62v1_64_bsp`), MediaTek MT6765 (`ro.hardware` mt6762), ARM64 |
+| Android | **Real Android 10 (SDK 29)**. `ro.build.version.release` is spoofed to "15"; build id `QQ2A.200501.001.B3` and kernel 4.9 confirm Android 10 |
+| Build | `user`, `release-keys`, not debuggable, not rooted |
+| ABIs | arm64-v8a, armeabi-v7a, armeabi |
+| Display | 1024×600 at 160 dpi (matches the launcher design) |
+| Vendor | ZIQI. CAN `BMW-RZ-01-0002-N12`, MCU `NG031A48-mtk_C01`, DSP `ArmDsp`; vendor apps are `android.car.app.*` |
+| Home handlers | OEM launcher `com.example.launcherPlugin/.Launcher`, this app, Android's `FallbackHome` |
+
+Consequences for this app: Android 10 uses the install-time `BLUETOOTH` permission (the Android 12+ `BLUETOOTH_CONNECT` prompt never appears), `QUERY_ALL_PACKAGES` is not needed to list apps, and the diagnostics file goes to Downloads through MediaStore.
+
+### Vendor apps the launcher uses by default
+| Slot | Package (launchable) |
+|---|---|
+| PHONE | `android.car.app.bt` (`BtMain`) |
+| RADIO | `android.car.app.radio` (`RadioMain`) |
+| CARPLAY | `com.zjinnova.zlink` (`CarPlayActivity`; also Android Auto and mirror activities) |
+
+Other vendor apps present: `android.car.app.canbus`, `dspsetting.akm`, `factorysetting`, `avm360`, `video` (reverse/AUX views), `floatball`, `driving_zq`, `gps`, `media`, `mp4`, `carfilemanager`. Slots can be reassigned by long-press.
+
+### Boot animation
+There is no `bootanimation.zip` under `/system`, `/vendor`, `/product` or `/oem`. The vendor keeps empty, `system`-owned folders at `/data/ziqi/boot_anim` and `/data/ziqi/boot_logo` and the factory-settings app is the one that fills them, so loading the animation through the unit's own setting (USB) is the supported route. A normal app cannot write there.
+
 Run parked, ignition on, handbrake set.
 
 ## Install

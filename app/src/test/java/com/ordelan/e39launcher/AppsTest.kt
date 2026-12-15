@@ -19,10 +19,19 @@ class AppsTest {
 
 class NavAndGpsTest {
     @Test
-    fun navDefaultPrefersGoogleMapsThenWaze() {
-        assertEquals("com.waze", defaultNavApp(listOf(AppEntry("com.waze", "Waze"))))
-        assertEquals("com.google.android.apps.maps", defaultNavApp(listOf(AppEntry("com.waze", "Waze"), AppEntry("com.google.android.apps.maps", "Maps"))))
-        assertEquals(null, defaultNavApp(emptyList()))
+    fun navSlotPrefersGoogleMapsThenWaze() {
+        assertEquals("com.waze", defaultSlotApp(0, listOf(AppEntry("com.waze", "Waze"))))
+        assertEquals("com.google.android.apps.maps", defaultSlotApp(0, listOf(AppEntry("com.waze", "Waze"), AppEntry("com.google.android.apps.maps", "Maps"))))
+        assertEquals(null, defaultSlotApp(0, emptyList()))
+    }
+
+    @Test
+    fun headUnitSlotsDefaultToVendorApps() {
+        val installed = listOf("android.car.app.bt", "android.car.app.radio", "com.zjinnova.zlink").map { AppEntry(it, it) }
+        assertEquals("android.car.app.bt", defaultSlotApp(1, installed))
+        assertEquals("android.car.app.radio", defaultSlotApp(2, installed))
+        assertEquals("com.zjinnova.zlink", defaultSlotApp(3, installed))
+        assertEquals(null, defaultSlotApp(9, installed))
     }
 
     @Test

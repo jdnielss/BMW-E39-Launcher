@@ -14,11 +14,20 @@ fun loadApps(pm: PackageManager, self: String): List<AppEntry> =
         .map { AppEntry(it.activityInfo.packageName, it.loadLabel(pm).toString(), it.loadIcon(pm).toBitmap(96, 96).asImageBitmap()) }
         .distinctBy { it.packageName }
 
-val NAV_APPS = listOf("com.google.android.apps.maps", "com.waze")
+/**
+ * Per-slot fallbacks (MAPS, PHONE, RADIO, CARPLAY), first installed wins. The vendor names are the
+ * ZQ9109S head unit's own apps (android.car.app.* by Ziqi, zlink for CarPlay), found with the Diagnostics screen.
+ */
+val DEFAULT_SLOT_APPS = listOf(
+    listOf("com.google.android.apps.maps", "com.waze"),
+    listOf("android.car.app.bt"),
+    listOf("android.car.app.radio"),
+    listOf("com.zjinnova.zlink"),
+)
 
-/** MAPS slot fallback when the user has not picked a navigation app. */
-fun defaultNavApp(apps: List<AppEntry>): String? =
-    NAV_APPS.firstOrNull { nav -> apps.any { it.packageName == nav } }
+/** The app a slot opens when the user has not assigned one. */
+fun defaultSlotApp(slot: Int, apps: List<AppEntry>): String? =
+    DEFAULT_SLOT_APPS.getOrNull(slot)?.firstOrNull { candidate -> apps.any { it.packageName == candidate } }
 
 /** Filter by label, favorites first, then alphabetical. */
 fun visibleApps(apps: List<AppEntry>, query: String, favorites: Set<String>): List<AppEntry> =

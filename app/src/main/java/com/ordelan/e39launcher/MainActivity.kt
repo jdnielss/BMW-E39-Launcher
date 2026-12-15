@@ -264,7 +264,7 @@ class MainActivity : ComponentActivity() {
     private fun diagnostics(): String {
         val m = resources.displayMetrics
         return """
-            v0.8.0 · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
+            v0.8.1 · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
             ${Build.MANUFACTURER} ${Build.MODEL} / ${Build.DEVICE}
             ABI ${Build.SUPPORTED_ABIS.joinToString()}
             Display ${m.widthPixels}×${m.heightPixels} px, ${m.densityDpi} dpi
