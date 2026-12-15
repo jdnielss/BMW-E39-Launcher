@@ -1,0 +1,43 @@
+package com.ordelan.e39launcher
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AppsTest {
+    private val apps = listOf(AppEntry("p.waze", "Waze"), AppEntry("p.maps", "Maps"), AppEntry("p.radio", "Radio"))
+
+    @Test
+    fun sortsAlphabeticallyWithFavoritesFirst() {
+        assertEquals(listOf("p.waze", "p.maps", "p.radio"), visibleApps(apps, "", setOf("p.waze")).map { it.packageName })
+    }
+
+    @Test
+    fun searchIsCaseInsensitiveAndTrimmed() {
+        assertEquals(listOf("p.maps"), visibleApps(apps, " MAP ", emptySet()).map { it.packageName })
+    }
+}
+
+class NavAndGpsTest {
+    @Test
+    fun navDefaultPrefersGoogleMapsThenWaze() {
+        assertEquals("com.waze", defaultNavApp(listOf(AppEntry("com.waze", "Waze"))))
+        assertEquals("com.google.android.apps.maps", defaultNavApp(listOf(AppEntry("com.waze", "Waze"), AppEntry("com.google.android.apps.maps", "Maps"))))
+        assertEquals(null, defaultNavApp(emptyList()))
+    }
+
+    @Test
+    fun convertsMetersPerSecondToKmh() = assertEquals(90f, toKmh(25f), 0.01f)
+}
+
+class ThemeTest {
+    @Test
+    fun autoModeSwitchesAtSixAndEighteen() {
+        assertEquals(listOf(true, false, false, true), listOf(5, 6, 17, 18).map { isNight(ThemeMode.AUTO, it) })
+    }
+
+    @Test
+    fun fixedModesIgnoreTheClock() {
+        assertEquals(true, isNight(ThemeMode.NIGHT, 12))
+        assertEquals(false, isNight(ThemeMode.DAY, 23))
+    }
+}

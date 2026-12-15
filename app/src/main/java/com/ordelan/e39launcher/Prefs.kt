@@ -1,0 +1,69 @@
+package com.ordelan.e39launcher
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.map
+
+const val SLOT_COUNT = 4 // MAPS, PHONE, RADIO, CARPLAY
+val SLOT_LABELS = listOf("MAPS", "PHONE", "RADIO", "CARPLAY")
+
+data class LauncherSettings(
+    val shortcuts: List<String?> = List(SLOT_COUNT) { null },
+    val favorites: Set<String> = emptySet(),
+    val clock24: Boolean = true,
+    val theme: LauncherTheme = LauncherTheme.MOTORSPORT,
+    val obdAddress: String? = null,
+    val mode: ThemeMode = ThemeMode.NIGHT,
+    val wallpaper: Boolean = false,
+    val startupAnim: Boolean = true,
+)
+
+private val Context.store by preferencesDataStore("launcher")
+private val FAVORITES = stringSetPreferencesKey("favorites")
+private val CLOCK24 = booleanPreferencesKey("clock24")
+private val OBD_ADDRESS = stringPreferencesKey("obd_address")
+private val THEME = stringPreferencesKey("theme")
+private val MODE = stringPreferencesKey("mode")
+private val WALLPAPER = booleanPreferencesKey("wallpaper")
+private val STARTUP_ANIM = booleanPreferencesKey("startup_anim")
+private inline fun <reified T : Enum<T>> Preferences.enum(key: Preferences.Key<String>, default: T): T =
+    enumValues<T>().firstOrNull { it.name == this[key] } ?: default
+private fun slotKey(i: Int) = stringPreferencesKey("shortcut_$i")
+
+class Prefs(private val context: Context) {
+    val settings = context.store.data.map { p: Preferences ->
+        LauncherSettings(
+            shortcuts = List(SLOT_COUNT) { p[slotKey(it)] },
+            favorites = p[FAVORITES] ?: emptySet(),
+            clock24 = p[CLOCK24] ?: true,
+            theme = p.enum(THEME, LauncherTheme.MOTORSPORT),
+            obdAddress = p[OBD_ADDRESS],
+            mode = p.enum(MODE, ThemeMode.NIGHT),
+            wallpaper = p[WALLPAPER] ?: false,
+            startupAnim = p[STARTUP_ANIM] ?: true,
+        )
+    }
+
+    suspend fun setShortcut(slot: Int, packageName: String?) = context.store.edit {
+        if (packageName == null) it.remove(slotKey(slot)) else it[slotKey(slot)] = packageName
+    }
+
+    suspend fun toggleFavorite(packageName: String) = context.store.edit {
+        val cur = it[FAVORITES] ?: emptySet()
+        it[FAVORITES] = if (packageName in cur) cur - packageName else cur + packageName
+    }
+
+    suspend fun setClock24(value: Boolean) = context.store.edit { it[CLOCK24] = value }
+    suspend fun setObdAddress(value: String?) = context.store.edit {
+        if (value == null) it.remove(OBD_ADDRESS) else it[OBD_ADDRESS] = value
+    }
+    suspend fun setTheme(value: LauncherTheme) = context.store.edit { it[THEME] = value.name }
+    suspend fun setMode(value: ThemeMode) = context.store.edit { it[MODE] = value.name }
+    suspend fun setWallpaper(value: Boolean) = context.store.edit { it[WALLPAPER] = value }
+    suspend fun setStartupAnim(value: Boolean) = context.store.edit { it[STARTUP_ANIM] = value }
+}

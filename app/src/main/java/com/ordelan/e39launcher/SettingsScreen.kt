@@ -1,0 +1,167 @@
+package com.ordelan.e39launcher
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Locale
+import kotlin.math.roundToInt
+
+@Composable
+private fun Page(title: String, content: @Composable () -> Unit) = Column(
+    Modifier.fillMaxSize().background(Pal.background).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+    Arrangement.spacedBy(8.dp),
+) {
+    Text(title, color = Pal.accent, style = MaterialTheme.typography.headlineSmall)
+    content()
+}
+
+/** Hub: quick-launch shortcuts, then one tile per section. */
+@Composable
+fun MenuScreen(
+    settings: LauncherSettings,
+    apps: List<AppEntry>,
+    onLaunch: (String) -> Unit,
+    onAssign: (slot: Int) -> Unit,
+    onApps: () -> Unit,
+    onObd: () -> Unit,
+    onSettings: () -> Unit,
+) = Page("MENU") {
+    Row(Modifier.fillMaxWidth().height(72.dp), Arrangement.spacedBy(8.dp)) {
+        SLOT_LABELS.forEachIndexed { i, label ->
+            val pkg = settings.shortcuts[i] ?: if (i == 0) defaultNavApp(apps) else null
+            val app = apps.firstOrNull { it.packageName == pkg }
+            Tile(
+                description = "$label ${app?.label ?: "(hold to assign)"}", modifier = Modifier.weight(1f),
+                onClick = { if (app != null) onLaunch(app.packageName) else onAssign(i) },
+                onLongClick = { onAssign(i) },
+            ) { ShortcutIcon(i, app) }
+        }
+    }
+    Row(Modifier.fillMaxWidth().height(140.dp), Arrangement.spacedBy(8.dp)) {
+        SectionTile("Apps", Modifier.weight(1f), onApps) { AppsIcon(Modifier.size(48.dp)) }
+        SectionTile("OBD", Modifier.weight(1f), onObd) { ObdIcon(Modifier.size(48.dp)) }
+        SectionTile("Settings", Modifier.weight(1f), onSettings) {
+            Icon(Icons.Default.Settings, null, Modifier.size(48.dp), tint = Pal.accent)
+        }
+    }
+}
+
+@Composable
+private fun SectionTile(label: String, modifier: Modifier, onClick: () -> Unit, icon: @Composable () -> Unit) =
+    Tile(label, modifier, onClick) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            icon()
+            Text(label, color = Pal.text, fontSize = 18.sp)
+        }
+    }
+
+@Composable
+fun ObdScreen(
+    adapterLabel: String,
+    status: String,
+    vehicle: VehicleTelemetry,
+    onAdapter: () -> Unit,
+) = Page("OBD") {
+    Action("Adapter: $adapterLabel", onAdapter)
+    Text("Status: $status", color = Pal.text)
+    Text("Pair the ELM327 Bluetooth dongle in Android Bluetooth settings first, then pick it here.", color = Pal.text.copy(alpha = 0.7f), fontSize = 14.sp)
+    Text("LIVE DATA", color = Pal.accent, modifier = Modifier.padding(top = 8.dp))
+    val rows = listOf(
+        "RPM" to vehicle.rpm?.toString(),
+        "Speed" to vehicle.speedKmh?.roundToInt()?.let { "$it km/h" },
+        "Coolant" to vehicle.coolantTemperature?.roundToInt()?.let { "$it °C" },
+        "Battery" to vehicle.batteryVoltage?.let { "%.1f V".format(Locale.ROOT, it) },
+    )
+    rows.forEach { (name, value) -> Text("$name: ${value ?: "--"}", color = Pal.text, fontSize = 18.sp) }
+}
+
+@Composable
+fun SettingsScreen(
+    settings: LauncherSettings,
+    isDefault: Boolean,
+    otherHomes: List<HomeApp>,
+    diagnostics: String,
+    onClock24: (Boolean) -> Unit,
+    onTheme: () -> Unit,
+    onMode: () -> Unit,
+    onWallpaper: (Boolean) -> Unit,
+    onStartupAnim: (Boolean) -> Unit,
+    onClearShortcut: (Int) -> Unit,
+    onChooseDefault: () -> Unit,
+    onOpenHome: (HomeApp) -> Unit,
+    onAndroidSettings: () -> Unit,
+    onAppInfo: () -> Unit,
+) = Page("SETTINGS") {
+    Action("Theme: ${settings.theme.label}", onTheme)
+    Action("Brightness: ${settings.mode.label}", onMode)
+    SwitchRow("24-hour clock", settings.clock24, onClock24)
+    SwitchRow("Show system wallpaper", settings.wallpaper, onWallpaper)
+    SwitchRow("Startup animation", settings.startupAnim, onStartupAnim)
+    SLOT_LABELS.forEachIndexed { i, label ->
+        if (settings.shortcuts[i] != null) Action("Clear $label shortcut") { onClearShortcut(i) }
+    }
+    Text("LAUNCHER RECOVERY", color = Pal.accent, modifier = Modifier.padding(top = 8.dp))
+    Text(if (isDefault) "Default HOME: YES" else "Default HOME: NO", color = Pal.text)
+    Action("Choose default launcher", onChooseDefault)
+    otherHomes.forEach { Action("Open ${it.label}") { onOpenHome(it) } }
+    Action("Android settings", onAndroidSettings)
+    Action("App info / uninstall", onAppInfo)
+    Text(diagnostics, color = Pal.text, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) =
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Pal.text, modifier = Modifier.weight(1f))
+        Switch(checked, onChange)
+    }
+
+@Composable
+private fun Action(label: String, onClick: () -> Unit) =
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = CardShape) { Text(label) }
+
+/** OBD-II port: trapezoid connector with two rows of pins. */
+@Composable
+fun ObdIcon(modifier: Modifier = Modifier.size(32.dp)) {
+    val c = Pal.accent
+    Canvas(modifier) {
+        val u = size.width / 28f
+        val body = Path().apply {
+            moveTo(2f * u, 8f * u); lineTo(26f * u, 8f * u); lineTo(23f * u, 22f * u); lineTo(5f * u, 22f * u); close()
+        }
+        drawPath(body, c, style = Stroke(2f * u, cap = StrokeCap.Round))
+        for (x in 0..3) {
+            drawCircle(c, 1.2f * u, Offset((8f + x * 4f) * u, 12f * u))
+            drawCircle(c, 1.2f * u, Offset((9f + x * 3.3f) * u, 17.5f * u))
+        }
+    }
+}
