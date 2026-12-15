@@ -121,6 +121,7 @@ fun SettingsScreen(
     onWallpaper: (Boolean) -> Unit,
     onStartupAnim: (Boolean) -> Unit,
     onClearShortcut: (Int) -> Unit,
+    onResetTrip: () -> Unit,
     onChooseDefault: () -> Unit,
     onOpenHome: (HomeApp) -> Unit,
     onAndroidSettings: () -> Unit,
@@ -134,6 +135,7 @@ fun SettingsScreen(
     SLOT_LABELS.forEachIndexed { i, label ->
         if (settings.shortcuts[i] != null) Action("Clear $label shortcut") { onClearShortcut(i) }
     }
+    Action("Reset trip", onResetTrip)
     Text("LAUNCHER RECOVERY", color = Pal.accent, modifier = Modifier.padding(top = 8.dp))
     Text(if (isDefault) "Default HOME: YES" else "Default HOME: NO", color = Pal.text)
     Action("Choose default launcher", onChooseDefault)

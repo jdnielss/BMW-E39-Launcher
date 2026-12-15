@@ -53,6 +53,8 @@ fun DashboardScreen(
     speedKmh: Float?,
     gpsGranted: Boolean,
     vehicle: VehicleTelemetry,
+    trip: TripState,
+    onResetTrip: () -> Unit,
     media: MediaState?,
     mediaAccess: Boolean,
     onEnableGps: () -> Unit,
@@ -96,7 +98,7 @@ fun DashboardScreen(
                 Readout(speed?.roundToInt()?.toString() ?: "--", "km/h", 72)
             }
             ClusterCenter(
-                gpsFix = speedKmh != null, gpsGranted = gpsGranted, vehicle = vehicle, media = media, mediaAccess = mediaAccess,
+                gpsFix = speedKmh != null, gpsGranted = gpsGranted, vehicle = vehicle, trip = trip, onResetTrip = onResetTrip, media = media, mediaAccess = mediaAccess,
                 onEnableGps = onEnableGps, onEnableMedia = onEnableMedia, onPrevious = onPrevious, onPlayPause = onPlayPause, onNext = onNext,
                 modifier = Modifier.weight(0.28f).fillMaxSize(),
             )

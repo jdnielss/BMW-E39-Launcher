@@ -3,7 +3,9 @@ package com.ordelan.e39launcher
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -18,6 +20,7 @@ data class LauncherSettings(
     val clock24: Boolean = true,
     val theme: LauncherTheme = LauncherTheme.MOTORSPORT,
     val obdAddress: String? = null,
+    val trip: TripState = TripState(),
     val mode: ThemeMode = ThemeMode.NIGHT,
     val wallpaper: Boolean = false,
     val startupAnim: Boolean = true,
@@ -26,6 +29,8 @@ data class LauncherSettings(
 private val Context.store by preferencesDataStore("launcher")
 private val FAVORITES = stringSetPreferencesKey("favorites")
 private val CLOCK24 = booleanPreferencesKey("clock24")
+private val TRIP_METERS = doublePreferencesKey("trip_meters")
+private val TRIP_MS = longPreferencesKey("trip_ms")
 private val OBD_ADDRESS = stringPreferencesKey("obd_address")
 private val THEME = stringPreferencesKey("theme")
 private val MODE = stringPreferencesKey("mode")
@@ -43,6 +48,7 @@ class Prefs(private val context: Context) {
             clock24 = p[CLOCK24] ?: true,
             theme = p.enum(THEME, LauncherTheme.MOTORSPORT),
             obdAddress = p[OBD_ADDRESS],
+            trip = TripState(p[TRIP_METERS] ?: 0.0, p[TRIP_MS] ?: 0L),
             mode = p.enum(MODE, ThemeMode.NIGHT),
             wallpaper = p[WALLPAPER] ?: false,
             startupAnim = p[STARTUP_ANIM] ?: true,
@@ -61,6 +67,10 @@ class Prefs(private val context: Context) {
     suspend fun setClock24(value: Boolean) = context.store.edit { it[CLOCK24] = value }
     suspend fun setObdAddress(value: String?) = context.store.edit {
         if (value == null) it.remove(OBD_ADDRESS) else it[OBD_ADDRESS] = value
+    }
+    suspend fun setTrip(value: TripState) = context.store.edit {
+        it[TRIP_METERS] = value.meters
+        it[TRIP_MS] = value.movingMs
     }
     suspend fun setTheme(value: LauncherTheme) = context.store.edit { it[THEME] = value.name }
     suspend fun setMode(value: ThemeMode) = context.store.edit { it[MODE] = value.name }

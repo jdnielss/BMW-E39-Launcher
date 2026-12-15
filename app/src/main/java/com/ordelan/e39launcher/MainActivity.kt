@@ -44,7 +44,11 @@ class MainActivity : ComponentActivity() {
     private var apps by mutableStateOf(emptyList<AppEntry>())
     private var homes by mutableStateOf(emptyList<HomeApp>())
     private var isDefault by mutableStateOf(false)
-    private val gps by lazy { GpsSpeed(applicationContext) }
+    private val gps by lazy { GpsSpeed(applicationContext).also { it.onFix = ::onFix } }
+    private var trip by mutableStateOf(TripState())
+    private var tripLoaded = false
+    private var prevFix: Fix? = null
+    private var lastTripSave = 0L
     private val media by lazy { MediaWatcher(applicationContext) }
     private var gpsGranted by mutableStateOf(false)
     private val locationPermissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -87,6 +91,8 @@ class MainActivity : ComponentActivity() {
                         speedKmh = gps.speedKmh,
                         gpsGranted = gpsGranted,
                         vehicle = obd.telemetry,
+                        trip = trip,
+                        onResetTrip = ::resetTrip,
                         media = media.state,
                         mediaAccess = media.hasAccess,
                         onEnableGps = { requestLocation.launch(locationPermissions) },
@@ -135,6 +141,7 @@ class MainActivity : ComponentActivity() {
                         onWallpaper = { scope.launch { prefs.setWallpaper(it) } },
                         onStartupAnim = { scope.launch { prefs.setStartupAnim(it) } },
                         onClearShortcut = { scope.launch { prefs.setShortcut(it, null) } },
+                        onResetTrip = ::resetTrip,
                         onChooseDefault = { open(Intent(Settings.ACTION_HOME_SETTINGS)) },
                         onOpenHome = {
                             open(
@@ -156,6 +163,7 @@ class MainActivity : ComponentActivity() {
     // GPS and media listeners only run while visible, so a parked or sleeping unit does no work.
     override fun onStart() {
         super.onStart()
+        if (!tripLoaded) lifecycleScope.launch { trip = prefs.settings.first().trip; tripLoaded = true }
         refreshGps()
         media.start()
         startObd()
@@ -169,6 +177,24 @@ class MainActivity : ComponentActivity() {
                 buildReport(deviceInfo(applicationContext), collectPackages(applicationContext), installedHomeApps())
             }
         }
+    }
+
+    private fun onFix(f: Fix) {
+        if (!tripLoaded) return
+        trip = advance(trip, prevFix, f)
+        prevFix = f
+        val now = System.currentTimeMillis()
+        if (now - lastTripSave > 30_000) { lastTripSave = now; saveTrip() }
+    }
+
+    private fun saveTrip() {
+        val t = trip
+        lifecycleScope.launch { prefs.setTrip(t) }
+    }
+
+    private fun resetTrip() {
+        trip = TripState()
+        saveTrip()
     }
 
     private fun startObd() {
@@ -191,6 +217,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         gps.stop()
+        saveTrip()
+        prevFix = null
         media.stop()
         obd.stop()
         super.onStop()
@@ -236,7 +264,7 @@ class MainActivity : ComponentActivity() {
     private fun diagnostics(): String {
         val m = resources.displayMetrics
         return """
-            v0.7.0 · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
+            v0.8.0 · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
             ${Build.MANUFACTURER} ${Build.MODEL} / ${Build.DEVICE}
             ABI ${Build.SUPPORTED_ABIS.joinToString()}
             Display ${m.widthPixels}×${m.heightPixels} px, ${m.densityDpi} dpi

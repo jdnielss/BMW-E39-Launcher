@@ -20,6 +20,8 @@ class GpsSpeed(context: Context) : LocationListener {
     private val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private val handler = Handler(Looper.getMainLooper())
     private val expire = Runnable { speedKmh = null }
+    /** Called for every raw fix; the trip meter listens here. */
+    var onFix: (Fix) -> Unit = {}
     var speedKmh by mutableStateOf<Float?>(null)
         private set
 
@@ -41,6 +43,9 @@ class GpsSpeed(context: Context) : LocationListener {
 
     override fun onLocationChanged(location: Location) {
         speedKmh = if (location.hasSpeed()) toKmh(location.speed) else null
+        if (location.hasSpeed()) {
+            onFix(Fix(location.latitude, location.longitude, location.speed, location.time, if (location.hasAccuracy()) location.accuracy else 0f))
+        }
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, STALE_FIX_MS)
     }

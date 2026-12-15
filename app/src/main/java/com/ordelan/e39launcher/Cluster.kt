@@ -3,6 +3,7 @@ package com.ordelan.e39launcher
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,9 +140,10 @@ fun Readout(value: String, unit: String, size: Int) = Column(horizontalAlignment
     Text(unit, color = Pal.accent, fontSize = 16.sp)
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ClusterCenter(
-    gpsFix: Boolean, gpsGranted: Boolean, vehicle: VehicleTelemetry, media: MediaState?, mediaAccess: Boolean,
+    gpsFix: Boolean, gpsGranted: Boolean, vehicle: VehicleTelemetry, trip: TripState, onResetTrip: () -> Unit, media: MediaState?, mediaAccess: Boolean,
     onEnableGps: () -> Unit, onEnableMedia: () -> Unit, onPrevious: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit,
     modifier: Modifier,
 ) = Column(modifier.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterHorizontally) {
@@ -162,6 +164,11 @@ fun ClusterCenter(
     val coolant = vehicle.coolantTemperature?.roundToInt()?.let { "$it°C" } ?: "--"
     val battery = vehicle.batteryVoltage?.let { "%.1fV".format(Locale.ROOT, it) } ?: "--"
     Text("COOLANT $coolant    BATT $battery", color = Pal.text.copy(alpha = 0.8f), fontSize = 13.sp)
+    // Hold to reset, like a car's trip button; the Settings screen has a plain button too.
+    Text(
+        "TRIP ${tripText(trip)}", color = Pal.text.copy(alpha = 0.8f), fontSize = 13.sp,
+        modifier = Modifier.padding(top = 8.dp).combinedClickable(onClick = {}, onLongClick = onResetTrip),
+    )
 }
 
 @Composable
