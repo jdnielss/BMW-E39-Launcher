@@ -32,6 +32,9 @@ fun advance(state: TripState, prev: Fix?, cur: Fix): TripState {
     return TripState(state.meters + d, state.movingMs + dt)
 }
 
+/** Estimated odometer: the value the user entered plus GPS distance driven since. Null until the user sets a starting value. */
+fun odometerKm(baseKm: Double?, drivenMeters: Double): Double? = baseKm?.plus(drivenMeters / 1000)
+
 fun tripText(t: TripState): String {
     val minutes = t.movingMs / 60_000
     return "%.1f km  %d:%02d".format(Locale.ROOT, t.meters / 1000, minutes / 60, minutes % 60)

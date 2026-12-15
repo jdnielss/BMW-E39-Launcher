@@ -10,6 +10,8 @@ data class VehicleTelemetry(
     val rpm: Int? = null,
     val coolantTemperature: Float? = null,
     val batteryVoltage: Float? = null,
+    val fuelLevel: Float? = null, // percent
+    val oilTemperature: Float? = null,
 )
 
 interface VehicleAdapter {

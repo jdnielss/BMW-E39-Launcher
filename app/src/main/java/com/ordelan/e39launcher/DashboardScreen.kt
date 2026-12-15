@@ -55,13 +55,7 @@ fun DashboardScreen(
     vehicle: VehicleTelemetry,
     trip: TripState,
     onResetTrip: () -> Unit,
-    media: MediaState?,
-    mediaAccess: Boolean,
     onEnableGps: () -> Unit,
-    onEnableMedia: () -> Unit,
-    onPrevious: () -> Unit,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
     onMenu: () -> Unit,
 ) {
     val glow = Pal.accent
@@ -98,8 +92,8 @@ fun DashboardScreen(
                 Readout(speed?.roundToInt()?.toString() ?: "--", "km/h", 72)
             }
             ClusterCenter(
-                gpsFix = speedKmh != null, gpsGranted = gpsGranted, vehicle = vehicle, trip = trip, onResetTrip = onResetTrip, media = media, mediaAccess = mediaAccess,
-                onEnableGps = onEnableGps, onEnableMedia = onEnableMedia, onPrevious = onPrevious, onPlayPause = onPlayPause, onNext = onNext,
+                gpsFix = speedKmh != null, gpsGranted = gpsGranted, vehicle = vehicle, trip = trip, onResetTrip = onResetTrip,
+                onEnableGps = onEnableGps,
                 modifier = Modifier.weight(0.28f).fillMaxSize(),
             )
             ArcGauge(rpmK, 8f, 1f, 0.5f, mirrored = true, redFrom = REDLINE_RPM_K, Modifier.weight(0.36f).fillMaxSize()) {

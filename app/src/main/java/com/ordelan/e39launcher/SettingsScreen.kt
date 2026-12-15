@@ -20,7 +20,14 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -105,6 +112,8 @@ fun ObdScreen(
         "Speed" to vehicle.speedKmh?.roundToInt()?.let { "$it km/h" },
         "Coolant" to vehicle.coolantTemperature?.roundToInt()?.let { "$it °C" },
         "Battery" to vehicle.batteryVoltage?.let { "%.1f V".format(Locale.ROOT, it) },
+        "Fuel" to vehicle.fuelLevel?.roundToInt()?.let { "$it %" },
+        "Oil temp" to vehicle.oilTemperature?.roundToInt()?.let { "$it °C" },
     )
     rows.forEach { (name, value) -> Text("$name: ${value ?: "--"}", color = Pal.text, fontSize = 18.sp) }
 }
@@ -120,6 +129,9 @@ fun SettingsScreen(
     onMode: () -> Unit,
     onWallpaper: (Boolean) -> Unit,
     onStartupAnim: (Boolean) -> Unit,
+    onFullscreen: (Boolean) -> Unit,
+    odometerKm: Double?,
+    onOdometer: (Double) -> Unit,
     onClearShortcut: (Int) -> Unit,
     onResetTrip: () -> Unit,
     onChooseDefault: () -> Unit,
@@ -132,6 +144,16 @@ fun SettingsScreen(
     SwitchRow("24-hour clock", settings.clock24, onClock24)
     SwitchRow("Show system wallpaper", settings.wallpaper, onWallpaper)
     SwitchRow("Startup animation", settings.startupAnim, onStartupAnim)
+    SwitchRow("Full screen (hide system bars)", settings.fullscreen, onFullscreen)
+    var odo by remember { mutableStateOf("") }
+    Text("Odometer: ${odometerKm?.let { "%,.0f km (estimate: your value + GPS distance)".format(Locale.ROOT, it) } ?: "not set"}", color = Pal.text)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        OutlinedTextField(
+            odo, { odo = it.filter(Char::isDigit).take(7) }, Modifier.weight(1f), singleLine = true,
+            label = { Text("Current odometer (km)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        Button({ odo.toDoubleOrNull()?.let { onOdometer(it); odo = "" } }, Modifier.heightIn(min = 48.dp), shape = CardShape) { Text("Set") }
+    }
     SLOT_LABELS.forEachIndexed { i, label ->
         if (settings.shortcuts[i] != null) Action("Clear $label shortcut") { onClearShortcut(i) }
     }

@@ -37,11 +37,13 @@ fun parsePid(response: String, pid: String): List<Int>? {
 fun rpmOf(r: String): Int? = parsePid(r, "0C")?.takeIf { it.size >= 2 }?.let { (it[0] * 256 + it[1]) / 4 }
 fun speedOf(r: String): Float? = parsePid(r, "0D")?.get(0)?.toFloat()
 fun coolantOf(r: String): Float? = parsePid(r, "05")?.get(0)?.minus(40)?.toFloat()
+fun fuelOf(r: String): Float? = parsePid(r, "2F")?.get(0)?.let { it * 100f / 255f }
+fun oilTempOf(r: String): Float? = parsePid(r, "5C")?.get(0)?.minus(40)?.toFloat()
 fun voltageOf(r: String): Float? = parsePid(r, "42")?.takeIf { it.size >= 2 }?.let { (it[0] * 256 + it[1]) / 1000f }
 
 class ObdAdapter(private val open: suspend () -> ObdLink) : VehicleAdapter {
     override val capabilities = setOf(
-        VehicleCapability.SPEED, VehicleCapability.RPM, VehicleCapability.COOLANT_TEMPERATURE, VehicleCapability.BATTERY_VOLTAGE,
+        VehicleCapability.SPEED, VehicleCapability.RPM, VehicleCapability.COOLANT_TEMPERATURE, VehicleCapability.BATTERY_VOLTAGE, VehicleCapability.FUEL_LEVEL,
     )
     private var link: ObdLink? = null
 
@@ -68,7 +70,11 @@ class ObdAdapter(private val open: suspend () -> ObdLink) : VehicleAdapter {
         while (true) {
             last = last.copy(rpm = rpmOf(send(l, "010C")), speedKmh = speedOf(send(l, "010D")))
             // Temperature and voltage change slowly; polling them every cycle only slows RPM down.
-            if (n++ % 10 == 0) last = last.copy(coolantTemperature = coolantOf(send(l, "0105")), batteryVoltage = voltageOf(send(l, "0142")))
+            if (n++ % 10 == 0) last = last.copy(
+                coolantTemperature = coolantOf(send(l, "0105")), batteryVoltage = voltageOf(send(l, "0142")),
+                // Older cars often answer NO DATA to these; that stays null and the UI shows `--`.
+                fuelLevel = fuelOf(send(l, "012F")), oilTemperature = oilTempOf(send(l, "015C")),
+            )
             emit(last)
         }
     }

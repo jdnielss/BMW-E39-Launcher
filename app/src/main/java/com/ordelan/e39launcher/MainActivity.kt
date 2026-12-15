@@ -21,6 +21,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.Alignment
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,10 +52,12 @@ class MainActivity : ComponentActivity() {
     private var isDefault by mutableStateOf(false)
     private val gps by lazy { GpsSpeed(applicationContext).also { it.onFix = ::onFix } }
     private var trip by mutableStateOf(TripState())
+    private var odo by mutableStateOf(TripState())
     private var tripLoaded = false
+    private var fullscreenOn = true
+    private var homePresses by mutableIntStateOf(0)
     private var prevFix: Fix? = null
     private var lastTripSave = 0L
-    private val media by lazy { MediaWatcher(applicationContext) }
     private var gpsGranted by mutableStateOf(false)
     private val locationPermissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     private val requestLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshGps() }
@@ -63,7 +71,7 @@ class MainActivity : ComponentActivity() {
     // Home button while already running: singleTask re-delivers the intent here.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (Intent.CATEGORY_HOME in (intent.categories ?: emptySet())) { screen = Screen.DASHBOARD; pickSlot = null }
+        if (Intent.CATEGORY_HOME in (intent.categories ?: emptySet())) { screen = Screen.DASHBOARD; pickSlot = null; homePresses++ }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,8 +85,12 @@ class MainActivity : ComponentActivity() {
             E39Theme(palette(settings?.theme ?: LauncherTheme.MOTORSPORT, isNight(settings?.mode ?: ThemeMode.NIGHT, hour))) {
                 if (settings == null) return@E39Theme
                 val scope = rememberCoroutineScope()
+                val pager = rememberPagerState { 2 + appPageCount(apps.size) } // cluster, car info, then app pages
+                LaunchedEffect(homePresses) { if (homePresses > 0) pager.scrollToPage(0) }
+                LaunchedEffect(settings.fullscreen) { fullscreenOn = settings.fullscreen; applyFullscreen() }
                 var splash by remember { mutableStateOf(settings.startupAnim && !BootState.shown) }
                 LaunchedEffect(Unit) { BootState.shown = true }
+                LaunchedEffect(splash) { if (!splash) GaugeSweep.go = true }
                 Box(Modifier.fillMaxSize()) {
                 // Back climbs one level: sub-screen -> menu -> dashboard.
                 BackHandler(screen != Screen.DASHBOARD) {
@@ -86,22 +98,23 @@ class MainActivity : ComponentActivity() {
                     screen = if (screen == Screen.MENU) Screen.DASHBOARD else Screen.MENU
                 }
                 when (screen) {
-                    Screen.DASHBOARD -> DashboardScreen(
+                    Screen.DASHBOARD -> Box(Modifier.fillMaxSize()) {
+                    HorizontalPager(pager, Modifier.fillMaxSize()) { page -> if (page == 0) DashboardScreen(
                         settings,
                         speedKmh = gps.speedKmh,
                         gpsGranted = gpsGranted,
                         vehicle = obd.telemetry,
                         trip = trip,
                         onResetTrip = ::resetTrip,
-                        media = media.state,
-                        mediaAccess = media.hasAccess,
                         onEnableGps = { requestLocation.launch(locationPermissions) },
-                        onEnableMedia = { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-                        onPrevious = { media.previous() },
-                        onPlayPause = { media.togglePlay() },
-                        onNext = { media.next() },
                         onMenu = { screen = Screen.MENU },
-                    )
+                    ) else if (page == 1) CarInfoScreen(settings, obd.telemetry, trip, odometerKm(settings.odoBaseKm, odo.meters))
+                    else AppsPage(
+                        settings, visibleApps(apps, "", settings.favorites).chunked(APPS_PER_PAGE).getOrElse(page - 2) { emptyList() },
+                        onLaunch = ::launchApp, onToggleFavorite = { scope.launch { prefs.toggleFavorite(it) } },
+                    ) }
+                    PageDots(pager.currentPage, pager.pageCount, Modifier.align(Alignment.BottomCenter))
+                    }
                     Screen.MENU -> MenuScreen(
                         settings, apps,
                         onLaunch = ::launchApp,
@@ -140,6 +153,9 @@ class MainActivity : ComponentActivity() {
                         onMode = { scope.launch { prefs.setMode(settings.mode.next()) } },
                         onWallpaper = { scope.launch { prefs.setWallpaper(it) } },
                         onStartupAnim = { scope.launch { prefs.setStartupAnim(it) } },
+                        onFullscreen = { scope.launch { prefs.setFullscreen(it) } },
+                        odometerKm = odometerKm(settings.odoBaseKm, odo.meters),
+                        onOdometer = { km -> odo = TripState(); scope.launch { prefs.setOdometer(km) } },
                         onClearShortcut = { scope.launch { prefs.setShortcut(it, null) } },
                         onResetTrip = ::resetTrip,
                         onChooseDefault = { open(Intent(Settings.ACTION_HOME_SETTINGS)) },
@@ -160,12 +176,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // GPS and media listeners only run while visible, so a parked or sleeping unit does no work.
+    // The GPS listener only runs while visible, so a parked or sleeping unit does no work.
     override fun onStart() {
         super.onStart()
-        if (!tripLoaded) lifecycleScope.launch { trip = prefs.settings.first().trip; tripLoaded = true }
+        if (!tripLoaded) lifecycleScope.launch { val s = prefs.settings.first(); trip = s.trip; odo = TripState(s.odoMeters); tripLoaded = true }
         refreshGps()
-        media.start()
         startObd()
     }
 
@@ -182,6 +197,7 @@ class MainActivity : ComponentActivity() {
     private fun onFix(f: Fix) {
         if (!tripLoaded) return
         trip = advance(trip, prevFix, f)
+        odo = advance(odo, prevFix, f)
         prevFix = f
         val now = System.currentTimeMillis()
         if (now - lastTripSave > 30_000) { lastTripSave = now; saveTrip() }
@@ -189,12 +205,25 @@ class MainActivity : ComponentActivity() {
 
     private fun saveTrip() {
         val t = trip
-        lifecycleScope.launch { prefs.setTrip(t) }
+        val o = odo.meters
+        lifecycleScope.launch { prefs.setTrip(t); prefs.setOdoMeters(o) }
     }
 
     private fun resetTrip() {
         trip = TripState()
         saveTrip()
+    }
+
+    // Sticky immersive: bars stay hidden; an edge swipe shows them briefly. Vendor-drawn bars may ignore this.
+    private fun applyFullscreen() {
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (fullscreenOn) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyFullscreen()
     }
 
     private fun startObd() {
@@ -219,7 +248,6 @@ class MainActivity : ComponentActivity() {
         gps.stop()
         saveTrip()
         prevFix = null
-        media.stop()
         obd.stop()
         super.onStop()
     }
@@ -264,7 +292,7 @@ class MainActivity : ComponentActivity() {
     private fun diagnostics(): String {
         val m = resources.displayMetrics
         return """
-            v0.8.1 · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
+            v0.9.3 · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
             ${Build.MANUFACTURER} ${Build.MODEL} / ${Build.DEVICE}
             ABI ${Build.SUPPORTED_ABIS.joinToString()}
             Display ${m.widthPixels}×${m.heightPixels} px, ${m.densityDpi} dpi

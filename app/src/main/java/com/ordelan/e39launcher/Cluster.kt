@@ -21,13 +21,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -79,6 +88,37 @@ fun MLogo(modifier: Modifier = Modifier.height(20.dp).width(57.dp), stripes: Lis
         )
     }
 
+/**
+ * Page background. Motorsport theme adds the three slanted M stripes, faint, at the right edge so icons and text stay readable.
+ */
+@Composable
+fun Modifier.mBackground(settings: LauncherSettings): Modifier {
+    val base = Pal.background.copy(alpha = if (settings.wallpaper) 0.6f else 1f)
+    val glow = Pal.accent.copy(alpha = 0.18f)
+    return background(base).drawBehind {
+        if (settings.theme != LauncherTheme.MOTORSPORT) return@drawBehind
+        val band = size.width * 0.07f
+        val lean = size.height * 0.55f
+        val x0 = size.width * 0.74f
+        listOf(Color(0xFF2A65AD), Color(0xFF163B74), Color(0xFFD03D2A)).forEachIndexed { i, c ->
+            val x = x0 + i * band
+            val p = Path().apply {
+                moveTo(x, size.height); lineTo(x + band, size.height); lineTo(x + band + lean, 0f); lineTo(x + lean, 0f); close()
+            }
+            drawPath(p, c.copy(alpha = 0.28f))
+        }
+        drawRect(
+            Brush.radialGradient(listOf(glow, Color.Transparent), Offset(size.width * 0.15f, size.height * 1.1f), size.width * 0.6f),
+        )
+    }
+}
+
+/** Self-test sweep like a real cluster: both gauges run to full scale and back, once per process, after the splash. */
+object GaugeSweep {
+    var go by mutableStateOf(false)
+    val played = mutableSetOf<Boolean>() // keyed by `mirrored`; survives leaving and returning to the dashboard
+}
+
 /** A ~100° arc facing the middle of the screen: left (speed) or [mirrored] right (tach). Values at/after [redFrom] are red. */
 @Composable
 fun ArcGauge(
@@ -89,6 +129,16 @@ fun ArcGauge(
     val track = Pal.text.copy(alpha = 0.2f)
     val tick = Pal.text.copy(alpha = 0.7f)
     val measurer = rememberTextMeasurer()
+    val selfTest = remember { Animatable(0f) }
+    var sweeping by remember { mutableStateOf(false) }
+    LaunchedEffect(GaugeSweep.go) {
+        if (GaugeSweep.go && GaugeSweep.played.add(mirrored)) {
+            sweeping = true
+            selfTest.animateTo(1f, tween(800))
+            selfTest.animateTo(0f, tween(700))
+            sweeping = false
+        }
+    }
     val label = TextStyle(color = Pal.text, fontSize = 13.sp)
     Box(modifier, contentAlignment = BiasAlignment(if (mirrored) -0.15f else 0.15f, 0f)) {
         Canvas(Modifier.fillMaxSize()) {
@@ -106,9 +156,10 @@ fun ArcGauge(
             val box = Size(2 * r, 2 * r)
             val stroke = 6.dp.toPx()
             drawArc(track, start, sweep, false, topLeft, box, style = Stroke(stroke, cap = StrokeCap.Round))
-            val f = gaugeFraction(value, max)
-            if (value != null && f > 0f) {
-                val c = if (redFrom != null && value >= redFrom) MRed else accent
+            val shown = if (sweeping) selfTest.value * max else value
+            val f = gaugeFraction(shown, max)
+            if (shown != null && f > 0f) {
+                val c = if (redFrom != null && shown >= redFrom) MRed else accent
                 drawArc(c.copy(alpha = 0.3f), start, sweep * f, false, topLeft, box, style = Stroke(stroke * 2.4f, cap = StrokeCap.Round))
                 drawArc(c, start, sweep * f, false, topLeft, box, style = Stroke(stroke, cap = StrokeCap.Round))
             }
@@ -143,8 +194,8 @@ fun Readout(value: String, unit: String, size: Int) = Column(horizontalAlignment
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ClusterCenter(
-    gpsFix: Boolean, gpsGranted: Boolean, vehicle: VehicleTelemetry, trip: TripState, onResetTrip: () -> Unit, media: MediaState?, mediaAccess: Boolean,
-    onEnableGps: () -> Unit, onEnableMedia: () -> Unit, onPrevious: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit,
+    gpsFix: Boolean, gpsGranted: Boolean, vehicle: VehicleTelemetry, trip: TripState, onResetTrip: () -> Unit,
+    onEnableGps: () -> Unit,
     modifier: Modifier,
 ) = Column(modifier.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterHorizontally) {
     if (!gpsFix) {
@@ -155,12 +206,6 @@ fun ClusterCenter(
         if (!gpsGranted) Button(onEnableGps, Modifier.heightIn(min = 48.dp), shape = CardShape) { Text("Enable GPS") }
         Spacer(Modifier.height(16.dp))
     }
-    when {
-        media != null -> NowPlaying(media, onPrevious, onPlayPause, onNext)
-        !mediaAccess -> Button(onEnableMedia, Modifier.heightIn(min = 48.dp), shape = CardShape) { Text("Enable media access") }
-        else -> Text("No media playing", color = Pal.text, fontSize = 16.sp)
-    }
-    Spacer(Modifier.height(16.dp))
     val coolant = vehicle.coolantTemperature?.roundToInt()?.let { "$it°C" } ?: "--"
     val battery = vehicle.batteryVoltage?.let { "%.1fV".format(Locale.ROOT, it) } ?: "--"
     Text("COOLANT $coolant    BATT $battery", color = Pal.text.copy(alpha = 0.8f), fontSize = 13.sp)
@@ -169,17 +214,4 @@ fun ClusterCenter(
         "TRIP ${tripText(trip)}", color = Pal.text.copy(alpha = 0.8f), fontSize = 13.sp,
         modifier = Modifier.padding(top = 8.dp).combinedClickable(onClick = {}, onLongClick = onResetTrip),
     )
-}
-
-@Composable
-private fun NowPlaying(media: MediaState, onPrevious: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit) {
-    media.artwork?.let { Image(it, null, Modifier.size(72.dp).clip(CardShape)) }
-    Text(media.title, color = Pal.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-    Text(media.artist, color = Pal.accent, fontSize = 14.sp, maxLines = 1)
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(6.dp)) {
-        val m = Modifier.weight(1f).heightIn(min = 48.dp)
-        Button(onPrevious, m, shape = CardShape, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("PREV", fontSize = 12.sp) }
-        Button(onPlayPause, m, shape = CardShape, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(if (media.isPlaying) "PAUSE" else "PLAY", fontSize = 12.sp) }
-        Button(onNext, m, shape = CardShape, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("NEXT", fontSize = 12.sp) }
-    }
 }

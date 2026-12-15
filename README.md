@@ -12,7 +12,6 @@ A custom Android home launcher for a BMW E39 head unit (ZQ9109S-4G, 1024×600, l
 - **Cluster home screen:** speedometer (0–300 km/h), tachometer (0–8, red from 7), clock, M-style glow. Missing data is shown as `--`, never invented.
 - **GPS speed** from the device GPS (falls back to OBD speed when there is no fix).
 - **Trip computer:** distance and driving time from GPS (stationary time and GPS drift are ignored), saved across restarts. Hold the TRIP line on the cluster to reset, or use Settings → Reset trip.
-- **Media:** now playing, artwork and prev/play/next for the active media session (needs notification-listener access, granted by you in Android settings).
 - **OBD-II (optional, read-only):** RPM, speed, coolant temperature and battery voltage from an ELM327 **Bluetooth classic** dongle. Only Mode 01 read queries are sent. WiFi dongles are not supported.
 - **Menu (gear icon, top right):** 4 quick shortcuts (MAPS, PHONE, RADIO, CARPLAY; long-press to assign any app), app drawer with search and favorites, OBD, settings.
 - **Diagnostics:** lists device info, home handlers and every installed package (vendor system apps and radio/Bluetooth/car keyword matches are grouped, with their exported activities). Saves to a text file so you can share it without ADB. Used to find the head unit's radio, Bluetooth and CarPlay apps.
@@ -63,12 +62,12 @@ Requires JDK 17+ and the Android SDK (platform 36).
 Pushing a tag like `v0.6.1` makes GitHub Actions build the APK and attach it to a release (`.github/workflows/build.yml`).
 
 ## Stack
-Kotlin, Jetpack Compose (Material 3), DataStore, Android `LocationManager`, `MediaSession`, Bluetooth RFCOMM (ELM327). Single module, `minSdk 26`, `targetSdk 35`. Hilt, Navigation Compose and Room from the spec are intentionally not used yet.
+Kotlin, Jetpack Compose (Material 3), DataStore, Android `LocationManager`, Bluetooth RFCOMM (ELM327). Single module, `minSdk 26`, `targetSdk 35`. Hilt, Navigation Compose and Room from the spec are intentionally not used yet.
 
 ## Not done / known limits
 - Not verified on the real head unit: default HOME replacement, physical Home button, sleep/wake, GPS and Bluetooth access, OBD with a real dongle.
 - System boot logo, radio, DSP, steering-wheel and CAN integration need vendor APIs and are out of scope (SPEC §4, R&D items).
-- Play position/duration in the media panel and fuel level: not implemented.
+- No now-playing panel: it was removed because the head unit did not expose media sessions to the launcher.
 
 ## License
 The source code is released under the [MIT License](LICENSE). Use it at your own risk: this software replaces your car's home screen and talks to the OBD port.

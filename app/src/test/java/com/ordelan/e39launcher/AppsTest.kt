@@ -26,6 +26,14 @@ class NavAndGpsTest {
     }
 
     @Test
+    fun appPagesHoldTenAndAlwaysHaveAtLeastOne() {
+        assertEquals(1, appPageCount(0))
+        assertEquals(1, appPageCount(10))
+        assertEquals(2, appPageCount(11))
+        assertEquals(3, appPageCount(21))
+    }
+
+    @Test
     fun headUnitSlotsDefaultToVendorApps() {
         val installed = listOf("android.car.app.bt", "android.car.app.radio", "com.zjinnova.zlink").map { AppEntry(it, it) }
         assertEquals("android.car.app.bt", defaultSlotApp(1, installed))

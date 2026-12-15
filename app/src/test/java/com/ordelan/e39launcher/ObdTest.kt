@@ -58,6 +58,14 @@ class ObdTest {
     }
 
     @Test
+    fun parsesFuelAndOilAndIgnoresNoData() {
+        assertEquals(50f, fuelOf("412F80")!!, 0.5f)
+        assertEquals(90f, oilTempOf("415C82")!!, 0f)
+        assertEquals(null, fuelOf("NO DATA"))
+        assertEquals(null, oilTempOf("OK"))
+    }
+
+    @Test
     fun gaugeFractionClampsAndTreatsNullAsEmpty() {
         assertEquals(0f, gaugeFraction(null, 8f), 0f)
         assertEquals(1f, gaugeFraction(99f, 8f), 0f)

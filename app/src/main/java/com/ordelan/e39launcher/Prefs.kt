@@ -24,6 +24,9 @@ data class LauncherSettings(
     val mode: ThemeMode = ThemeMode.NIGHT,
     val wallpaper: Boolean = false,
     val startupAnim: Boolean = true,
+    val fullscreen: Boolean = true,
+    val odoBaseKm: Double? = null,
+    val odoMeters: Double = 0.0,
 )
 
 private val Context.store by preferencesDataStore("launcher")
@@ -36,6 +39,9 @@ private val THEME = stringPreferencesKey("theme")
 private val MODE = stringPreferencesKey("mode")
 private val WALLPAPER = booleanPreferencesKey("wallpaper")
 private val STARTUP_ANIM = booleanPreferencesKey("startup_anim")
+private val FULLSCREEN = booleanPreferencesKey("fullscreen")
+private val ODO_BASE_KM = doublePreferencesKey("odo_base_km")
+private val ODO_METERS = doublePreferencesKey("odo_meters")
 private inline fun <reified T : Enum<T>> Preferences.enum(key: Preferences.Key<String>, default: T): T =
     enumValues<T>().firstOrNull { it.name == this[key] } ?: default
 private fun slotKey(i: Int) = stringPreferencesKey("shortcut_$i")
@@ -52,6 +58,9 @@ class Prefs(private val context: Context) {
             mode = p.enum(MODE, ThemeMode.NIGHT),
             wallpaper = p[WALLPAPER] ?: false,
             startupAnim = p[STARTUP_ANIM] ?: true,
+            fullscreen = p[FULLSCREEN] ?: true,
+            odoBaseKm = p[ODO_BASE_KM],
+            odoMeters = p[ODO_METERS] ?: 0.0,
         )
     }
 
@@ -76,4 +85,8 @@ class Prefs(private val context: Context) {
     suspend fun setMode(value: ThemeMode) = context.store.edit { it[MODE] = value.name }
     suspend fun setWallpaper(value: Boolean) = context.store.edit { it[WALLPAPER] = value }
     suspend fun setStartupAnim(value: Boolean) = context.store.edit { it[STARTUP_ANIM] = value }
+    suspend fun setFullscreen(value: Boolean) = context.store.edit { it[FULLSCREEN] = value }
+    /** Starting odometer typed by the user; distance driven restarts from zero. */
+    suspend fun setOdometer(km: Double) = context.store.edit { it[ODO_BASE_KM] = km; it[ODO_METERS] = 0.0 }
+    suspend fun setOdoMeters(value: Double) = context.store.edit { it[ODO_METERS] = value }
 }

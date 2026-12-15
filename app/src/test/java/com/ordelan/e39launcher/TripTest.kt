@@ -4,6 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TripTest {
+    @Test
+    fun odometerNeedsABaseThenAddsDrivenDistance() {
+        assertEquals(null, odometerKm(null, 5000.0))
+        assertEquals(123_005.0, odometerKm(123_000.0, 5000.0)!!, 0.001)
+    }
+
     private fun fix(lat: Double, t: Long, speed: Float = 20f, acc: Float = 5f) = Fix(lat, 0.0, speed, t, acc)
 
     @Test
