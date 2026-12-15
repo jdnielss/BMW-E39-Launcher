@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ fun MenuScreen(
     onAssign: (slot: Int) -> Unit,
     onApps: () -> Unit,
     onObd: () -> Unit,
+    onDiagnostics: () -> Unit,
     onSettings: () -> Unit,
 ) = Page("MENU") {
     Row(Modifier.fillMaxWidth().height(72.dp), Arrangement.spacedBy(8.dp)) {
@@ -69,6 +71,9 @@ fun MenuScreen(
     Row(Modifier.fillMaxWidth().height(140.dp), Arrangement.spacedBy(8.dp)) {
         SectionTile("Apps", Modifier.weight(1f), onApps) { AppsIcon(Modifier.size(48.dp)) }
         SectionTile("OBD", Modifier.weight(1f), onObd) { ObdIcon(Modifier.size(48.dp)) }
+        SectionTile("Diagnostics", Modifier.weight(1f), onDiagnostics) {
+            Icon(Icons.Default.Info, null, Modifier.size(48.dp), tint = Pal.accent)
+        }
         SectionTile("Settings", Modifier.weight(1f), onSettings) {
             Icon(Icons.Default.Settings, null, Modifier.size(48.dp), tint = Pal.accent)
         }

@@ -28,6 +28,11 @@ Run parked, ignition on, handbrake set.
 - "Choose default launcher" → pick the OEM launcher, or
 - "App info / uninstall" → Uninstall.
 
+## Diagnostics (v0.7.0, helps with radio / Bluetooth / CarPlay)
+1. Gear icon → **Diagnostics**, wait until the list appears, tap **Save to file**.
+2. The file is `e39-diagnostics.txt` in the Downloads folder (Android 10+) or `Android/data/com.ordelan.e39launcher/files/`. Copy it to a USB stick.
+3. Share the file (or photos of the first screens). It contains installed package names, nothing personal.
+
 ## Gate
 If default HOME cannot be set, decide whether manual-launch mode is acceptable before building the full UI (SPEC §12).
 

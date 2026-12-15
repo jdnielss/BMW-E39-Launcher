@@ -28,14 +28,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 
 private inline fun <reified T : Enum<T>> T.next(): T = enumValues<T>().let { it[(ordinal + 1) % it.size] }
 
-private enum class Screen { DASHBOARD, MENU, DRAWER, OBD, SETTINGS }
+private enum class Screen { DASHBOARD, MENU, DRAWER, OBD, DIAGNOSTICS, SETTINGS }
 
 class MainActivity : ComponentActivity() {
     private val prefs by lazy { Prefs(applicationContext) }
@@ -49,6 +51,8 @@ class MainActivity : ComponentActivity() {
     private val requestLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshGps() }
     private val obd by lazy { ObdController(applicationContext, lifecycleScope) }
     private val requestBluetooth = registerForActivityResult(ActivityResultContracts.RequestPermission()) { startObd() }
+    private var report by mutableStateOf<String?>(null)
+    private var reportStatus by mutableStateOf("")
     private var screen by mutableStateOf(Screen.DASHBOARD)
     private var pickSlot by mutableStateOf<Int?>(null)
 
@@ -98,6 +102,7 @@ class MainActivity : ComponentActivity() {
                         onAssign = { pickSlot = it; screen = Screen.DRAWER },
                         onApps = { screen = Screen.DRAWER },
                         onObd = { screen = Screen.OBD },
+                        onDiagnostics = { screen = Screen.DIAGNOSTICS; refreshReport() },
                         onSettings = { screen = Screen.SETTINGS },
                     )
                     Screen.DRAWER -> DrawerScreen(
@@ -116,6 +121,11 @@ class MainActivity : ComponentActivity() {
                         status = obd.status.label,
                         vehicle = obd.telemetry,
                         onAdapter = { cycleObdAdapter(settings.obdAddress) },
+                    )
+                    Screen.DIAGNOSTICS -> DiagnosticsScreen(
+                        report, reportStatus,
+                        onRefresh = ::refreshReport,
+                        onSave = { report?.let { text -> lifecycleScope.launch { reportStatus = withContext(Dispatchers.IO) { saveReport(applicationContext, text) } } } },
                     )
                     Screen.SETTINGS -> SettingsScreen(
                         settings, isDefault = isDefault, otherHomes = homes, diagnostics = diagnostics(),
@@ -149,6 +159,16 @@ class MainActivity : ComponentActivity() {
         refreshGps()
         media.start()
         startObd()
+    }
+
+    private fun refreshReport() {
+        report = null
+        reportStatus = ""
+        lifecycleScope.launch {
+            report = withContext(Dispatchers.IO) {
+                buildReport(deviceInfo(applicationContext), collectPackages(applicationContext), installedHomeApps())
+            }
+        }
     }
 
     private fun startObd() {
@@ -216,7 +236,7 @@ class MainActivity : ComponentActivity() {
     private fun diagnostics(): String {
         val m = resources.displayMetrics
         return """
-            v0.6.0 · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
+            v0.7.0 · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
             ${Build.MANUFACTURER} ${Build.MODEL} / ${Build.DEVICE}
             ABI ${Build.SUPPORTED_ABIS.joinToString()}
             Display ${m.widthPixels}×${m.heightPixels} px, ${m.densityDpi} dpi
