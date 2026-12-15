@@ -41,6 +41,14 @@ Settings → **Choose default launcher** → pick the OEM launcher, or Settings 
 
 Some dongles and ECUs don't answer every query (battery voltage is a common miss); unsupported values simply stay `--`.
 
+## Boot animation for the head unit
+The launcher can't change the system boot animation (that needs firmware access). If your unit has a boot animation setting, you can load the M animation there:
+
+- **MP4 (1024×600, 30 fps, 2.5 s, H.264, no audio):** [bootanimation/e39-boot.mp4](https://github.com/jdnielss/BMW-E39-Launcher/raw/main/bootanimation/e39-boot.mp4)
+- Need another format (Android `bootanimation.zip`, PNG frames, other resolution)? Run [`tools/make_bootanimation.py`](tools/make_bootanimation.py) (`pip install pillow`, then `python3 tools/make_bootanimation.py --size 1024x600 --out bootanimation.zip`).
+
+Not yet tested on a real unit; which format the setting accepts depends on the head unit.
+
 ## Build from source
 Requires JDK 17+ and the Android SDK (platform 36).
 
