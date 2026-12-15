@@ -2,11 +2,17 @@
 
 A custom Android home launcher for a BMW E39 head unit (ZQ9109S-4G, 1024×600, landscape), styled after the BMW M instrument cluster. Offline, no backend, no root, no ADB, no firmware changes. Your OEM apps (radio, Bluetooth, reverse camera, phone) stay untouched.
 
-> **Status: v0.10.0, not yet fully confirmed on the car.** The unit was inspected over SSH (see [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md): it reports Android 15 but is really Android 10), but the app itself was tested on an Android emulator only. Whether the head unit accepts a replacement HOME app is the first thing to verify (see [Install](#install-on-the-head-unit)). Full plan in [docs/SPEC.md](docs/SPEC.md).
+> **Status: v0.10.1, not yet fully confirmed on the car.** The unit was inspected over SSH (see [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md): it reports Android 15 but is really Android 10), but the app itself was tested on an Android emulator only. Whether the head unit accepts a replacement HOME app is the first thing to verify (see [Install](#install-on-the-head-unit)). Full plan in [docs/SPEC.md](docs/SPEC.md).
 
-| Cluster | Menu | Boot animation |
+| Cluster | Car info |
+|---|---|
+| ![Cluster](docs/screenshots/cluster.png) | ![Car info](docs/screenshots/car-info.png) |
+
+| Apps | Menu | Boot animation |
 |---|---|---|
-| ![Cluster](docs/screenshots/cluster.png) | ![Menu](docs/screenshots/menu.png) | ![Boot](docs/screenshots/boot.png) |
+| ![Apps](docs/screenshots/apps.png) | ![Menu](docs/screenshots/menu.png) | ![Boot](docs/screenshots/boot.png) |
+
+Screenshots are from an Android emulator at 1024×600; the car info page shows `--` because there is no OBD data there.
 
 ## Features
 Swipe horizontally between pages: **Menu** (swipe right from the cluster) · **Cluster** (home) · **Car info** · **Apps**. The Home button returns to the cluster.
