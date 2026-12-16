@@ -27,8 +27,8 @@ Swipe horizontally between pages: **Menu** (swipe right from the cluster) · **C
 - **Themes:** Motorsport, OEM Amber, Monochrome. Brightness modes: **Auto** (sunrise/sunset at the last GPS position, 06:00–18:00 until the first fix), **System** (follows Android's day/night flag, which some head units drive from the headlights), Day, Night.
 - **Full screen:** system bars hidden (switchable).
 - **Diagnostics:** device info, home handlers and installed packages; saves a text file you can share without ADB.
-- **Settings:** theme, brightness, 24h clock, wallpaper, startup animation, full screen, odometer and oil service, launcher recovery tools, About.
-- **Boot animation:** M stripes + logo, once per app start, tap to skip, can be turned off. (In-app animation, not the system boot logo.)
+- **Settings:** theme, brightness, 24h clock, wallpaper, startup animation and sound, full screen, odometer and oil service, launcher recovery tools, About.
+- **Boot animation:** M stripes + logo with a short original chime, once per app start, tap to skip. Animation and sound can be turned off separately (the sound plays on the system sound stream and does not pause the radio). (In-app animation, not the system boot logo.)
 
 ## Download
 Get the latest APK from the [Releases page](../../releases). It is a debug build intended for sideloading, signed with a **stable key** since v0.10.0 (certificate SHA-256 `EDF0CA90…B004`). Each release has a `.sha256` file to verify the download.

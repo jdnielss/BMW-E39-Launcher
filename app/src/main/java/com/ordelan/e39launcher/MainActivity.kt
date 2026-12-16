@@ -152,6 +152,8 @@ class MainActivity : ComponentActivity() {
                         onMode = { scope.launch { prefs.setMode(settings.mode.next()) } },
                         onWallpaper = { scope.launch { prefs.setWallpaper(it) } },
                         onStartupAnim = { scope.launch { prefs.setStartupAnim(it) } },
+                        onTestSound = { playChime(applicationContext) },
+                        onStartupSound = { scope.launch { prefs.setStartupSound(it) } },
                         onFullscreen = { scope.launch { prefs.setFullscreen(it) } },
                         odometerKm = odometerKm(settings.odoBaseKm, odo.meters),
                         onOdometer = { km -> TripService.odo = TripState(); scope.launch { prefs.setOdometer(km) } },
@@ -170,7 +172,7 @@ class MainActivity : ComponentActivity() {
                         onAppInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) },
                     )
                 }
-                if (splash) BootSplash { splash = false }
+                if (splash) BootSplash(settings.startupSound) { splash = false }
                 }
             }
         }

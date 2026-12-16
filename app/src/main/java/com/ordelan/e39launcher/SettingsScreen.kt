@@ -132,6 +132,8 @@ fun SettingsScreen(
     onMode: () -> Unit,
     onWallpaper: (Boolean) -> Unit,
     onStartupAnim: (Boolean) -> Unit,
+    onStartupSound: (Boolean) -> Unit,
+    onTestSound: () -> Unit,
     onFullscreen: (Boolean) -> Unit,
     odometerKm: Double?,
     onOdometer: (Double) -> Unit,
@@ -148,6 +150,8 @@ fun SettingsScreen(
     SwitchRow("24-hour clock", settings.clock24, onClock24)
     SwitchRow("Show system wallpaper", settings.wallpaper, onWallpaper)
     SwitchRow("Startup animation", settings.startupAnim, onStartupAnim)
+    SwitchRow("Startup sound (with the animation)", settings.startupSound, onStartupSound)
+    Action("Play startup sound now", onTestSound)
     SwitchRow("Full screen (hide system bars)", settings.fullscreen, onFullscreen)
     var odo by remember { mutableStateOf("") }
     Text("Odometer: ${odometerKm?.let { "%,.0f km (estimate: your value + GPS distance)".format(Locale.ROOT, it) } ?: "not set"}", color = Pal.text)

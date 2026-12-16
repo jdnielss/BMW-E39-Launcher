@@ -27,6 +27,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.coroutineScope
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -35,9 +41,27 @@ object BootState {
     var shown = false
 }
 
+/**
+ * Plays the startup chime on the media stream: head units often mute or hide the system/notification streams,
+ * while the media stream is the one the radio and music use. No audio focus is requested, so playback is not paused.
+ */
+fun playChime(context: Context): MediaPlayer? = runCatching {
+    val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+    MediaPlayer.create(context, R.raw.boot_chime, attrs, AudioManager.AUDIO_SESSION_ID_GENERATE)?.apply {
+        setVolume(1f, 1f)
+        setOnCompletionListener { it.release() }
+        start()
+    }
+}.getOrNull()
+
 /** About 1.9 s: stripes slide in, the M appears, the name and an M-colored line draw in, then it fades out. Tap skips. */
 @Composable
-fun BootSplash(onDone: () -> Unit) {
+fun BootSplash(sound: Boolean, onDone: () -> Unit) {
+    val context = LocalContext.current
+    DisposableEffect(sound) {
+        val player = if (sound) playChime(context) else null
+        onDispose { player?.release() } // also cuts the sound when the splash is skipped
+    }
     val stripes = remember { List(3) { Animatable(0f) } }
     val letter = remember { Animatable(0f) }
     val text = remember { Animatable(0f) }

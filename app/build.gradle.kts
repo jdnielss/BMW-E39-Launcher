@@ -20,8 +20,8 @@ android {
         applicationId = "com.ordelan.e39launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "0.10.1"
+        versionCode = 22
+        versionName = "0.10.2"
     }
     val stableKey = keyValue("storeFile", "E39_KEYSTORE_FILE")
     if (stableKey != null) {
