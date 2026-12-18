@@ -64,4 +64,18 @@ class CarLogicTest {
         assertNull(avgKmh(TripState(100.0, 5_000)))
         assertEquals(36f, avgKmh(TripState(1000.0, 100_000))!!, 0.01f)
     }
+
+    @Test
+    fun obdFallbackOnlyAfterThreeSecondsWithoutGps() {
+        assertEquals(false, obdFallbackDue(10_000, 8_000))
+        assertEquals(true, obdFallbackDue(10_000, 7_000))
+    }
+
+    @Test
+    fun gpsSpeedGlitchDoesNotBecomeTheMaximum() {
+        val a = Fix(0.0, 0.0, 20f, 0)
+        val b = Fix(0.0002, 0.0, 120f, 1000) // 120 m/s is above 300 km/h
+        assertEquals(0f, advance(TripState(), a, b).maxMps, 0f)
+        assertEquals(20f, advance(TripState(), a, Fix(0.0002, 0.0, 20f, 1000)).maxMps, 0f)
+    }
 }

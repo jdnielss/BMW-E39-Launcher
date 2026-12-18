@@ -8,9 +8,16 @@ import androidx.core.graphics.drawable.toBitmap
 
 data class AppEntry(val packageName: String, val label: String, val icon: ImageBitmap? = null)
 
-fun loadApps(pm: PackageManager, self: String): List<AppEntry> =
+private fun launcherActivities(pm: PackageManager, self: String) =
     pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         .filter { it.activityInfo.packageName != self }
+
+/** Cheap fingerprint of what [loadApps] would return: lets the caller skip the slow icon work when nothing was installed or removed. */
+fun launcherPackages(pm: PackageManager, self: String): List<String> =
+    launcherActivities(pm, self).map { it.activityInfo.packageName }.distinct().sorted()
+
+fun loadApps(pm: PackageManager, self: String): List<AppEntry> =
+    launcherActivities(pm, self)
         .map { AppEntry(it.activityInfo.packageName, it.loadLabel(pm).toString(), it.loadIcon(pm).toBitmap(96, 96).asImageBitmap()) }
         .distinctBy { it.packageName }
 

@@ -98,7 +98,7 @@ class TripService : Service() {
             val now = SystemClock.elapsedRealtime()
             val dt = now - lastObdMs
             lastObdMs = now
-            if (!loaded || now - lastFixMs < 3_000) return
+            if (!loaded || !obdFallbackDue(now, lastFixMs)) return
             trip = advanceBySpeed(trip, kmh, dt)
             odo = advanceBySpeed(odo, kmh, dt)
             saveSometimes(context)
@@ -124,6 +124,7 @@ class TripService : Service() {
 
         // Own scope: this also runs from onDestroy, after the service scope is cancelled.
         private fun save(context: Context) {
+            if (!loaded) return // counters are still the defaults; saving would overwrite the stored trip and odometer with zeros
             val t = trip
             val o = odo.meters
             val pos = lastFix

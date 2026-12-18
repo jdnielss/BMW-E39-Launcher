@@ -9,7 +9,7 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /** Answers each CR-terminated command synchronously, like an ELM327 with echo and spaces off. */
-private class FakeElm(private val replies: Map<String, String>) {
+private class FakeElm(private val replies: Map<String, String>, private val slow: Map<String, Long> = emptyMap()) {
     private val pending = ArrayDeque<Int>()
     private val cmd = StringBuilder()
     val sent = mutableListOf<String>()
@@ -17,6 +17,7 @@ private class FakeElm(private val replies: Map<String, String>) {
         override fun write(b: Int) {
             if (b == '\r'.code) {
                 sent += cmd.toString()
+                slow[cmd.toString()]?.let { Thread.sleep(it) }
                 (replies[cmd.toString()] ?: "OK").plus("\r\r>").forEach { pending.addLast(it.code) }
                 cmd.clear()
             } else cmd.append(b.toChar())
@@ -55,6 +56,14 @@ class ObdTest {
         assertEquals(VehicleTelemetry(50f, 1726, 83f, 14.4f), t)
         // Only AT setup and Mode 01 reads; never any other mode (control/write/clear codes).
         assertEquals(true, elm.sent.all { it.startsWith("AT") || it.startsWith("01") })
+    }
+
+    @Test
+    fun connectWaitsOutASlowProtocolSearchButNormalRepliesStillTimeOutAt3s() = runBlocking {
+        val slowSearch = FakeElm(mapOf("0100" to "SEARCHING...\r4100BE3FA813"), slow = mapOf("0100" to 3_500L))
+        ObdAdapter { slowSearch.link() }.connect() // 3.5 s > the 3 s reply timeout: must not throw
+        val slowAt = FakeElm(emptyMap(), slow = mapOf("ATZ" to 3_500L))
+        assertEquals(true, runCatching { ObdAdapter { slowAt.link() }.connect() }.isFailure)
     }
 
     @Test

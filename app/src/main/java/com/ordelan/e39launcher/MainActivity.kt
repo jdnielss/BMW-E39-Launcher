@@ -49,6 +49,7 @@ private enum class Screen { DASHBOARD, DRAWER, OBD, DIAGNOSTICS, SETTINGS }
 class MainActivity : ComponentActivity() {
     private val prefs by lazy { Prefs(applicationContext) }
     private var apps by mutableStateOf(emptyList<AppEntry>())
+    private var appsKey = emptyList<String>()
     private var homes by mutableStateOf(emptyList<HomeApp>())
     private var isDefault by mutableStateOf(false)
     private val trip get() = TripService.trip
@@ -90,8 +91,8 @@ class MainActivity : ComponentActivity() {
                 var splash by remember { mutableStateOf(settings.startupAnim && !BootState.shown) }
                 LaunchedEffect(Unit) { BootState.shown = true }
                 LaunchedEffect(splash) { if (!splash) GaugeSweep.go = true }
-                val obdKmh = obd.telemetry.speedKmh
-                LaunchedEffect(obdKmh) { obdKmh?.let { TripService.obdSpeed(applicationContext, it) } }
+                // A steady speed does not change the state, so poll once a second instead of reacting to changes.
+                LaunchedEffect(Unit) { while (true) { delay(1_000); obd.telemetry.speedKmh?.let { TripService.obdSpeed(applicationContext, it) } } }
                 Box(Modifier.fillMaxSize()) {
                 // Back leaves a sub-screen; the pager stays on the menu page it was opened from.
                 BackHandler(screen != Screen.DASHBOARD) {
@@ -178,7 +179,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // The GPS listener only runs while visible, so a parked or sleeping unit does no work.
+    // GPS and the trip meter run in TripService; OBD runs only while the launcher is visible (see onStop).
     override fun onStart() {
         super.onStart()
         lifecycleScope.launch { TripService.load(prefs) }
@@ -244,7 +245,14 @@ class MainActivity : ComponentActivity() {
     // Refresh platform state after returning from other apps or Settings.
     override fun onResume() {
         super.onResume()
-        apps = loadApps(packageManager, packageName)
+        // Icons are slow to draw (~10-25 ms each), so reload only when an app was installed or removed.
+        lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.Default) {
+                val key = launcherPackages(packageManager, packageName)
+                if (key == appsKey) null else loadApps(packageManager, packageName).also { appsKey = key }
+            }
+            if (loaded != null) apps = loaded
+        }
         homes = otherHomeApps(installedHomeApps(), packageName)
         isDefault = packageManager.resolveActivity(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY)
             ?.activityInfo?.packageName == packageName

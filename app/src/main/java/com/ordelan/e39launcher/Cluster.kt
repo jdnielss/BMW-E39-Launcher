@@ -64,9 +64,10 @@ val MRed = Color(0xFFE7222E)
 /** 1 normally; pulses between 1 and 0.25 while [on]. */
 @Composable
 fun blinkAlpha(on: Boolean): Float {
+    if (!on) return 1f // no transition at all: an idle infinite animation still wakes the renderer every frame
     val t = rememberInfiniteTransition(label = "blink")
     val a by t.animateFloat(1f, 0.25f, infiniteRepeatable(tween(350), RepeatMode.Reverse), label = "a")
-    return if (on) a else 1f
+    return a
 }
 
 fun gaugeFraction(value: Float?, max: Float): Float = ((value ?: 0f) / max).coerceIn(0f, 1f)

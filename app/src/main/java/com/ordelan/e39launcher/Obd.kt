@@ -41,16 +41,18 @@ fun fuelOf(r: String): Float? = parsePid(r, "2F")?.get(0)?.let { it * 100f / 255
 fun oilTempOf(r: String): Float? = parsePid(r, "5C")?.get(0)?.minus(40)?.toFloat()
 fun voltageOf(r: String): Float? = parsePid(r, "42")?.takeIf { it.size >= 2 }?.let { (it[0] * 256 + it[1]) / 1000f }
 
-class ObdAdapter(private val open: suspend () -> ObdLink) : VehicleAdapter {
-    override val capabilities = setOf(
-        VehicleCapability.SPEED, VehicleCapability.RPM, VehicleCapability.COOLANT_TEMPERATURE, VehicleCapability.BATTERY_VOLTAGE, VehicleCapability.FUEL_LEVEL,
-    )
+private const val REPLY_TIMEOUT_MS = 3_000L
+// The first query makes the adapter search for the car's protocol; K-line cars (E39) can take 5-10 s.
+private const val PROTOCOL_SEARCH_TIMEOUT_MS = 15_000L
+
+class ObdAdapter(private val open: suspend () -> ObdLink) {
     private var link: ObdLink? = null
 
-    override suspend fun connect() {
+    suspend fun connect() {
         val l = open()
         try {
             listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0").forEach { send(l, it) }
+            send(l, "0100", PROTOCOL_SEARCH_TIMEOUT_MS) // wait for the protocol search here, not inside the telemetry loop
             link = l
         } catch (e: Exception) {
             l.close()
@@ -58,12 +60,12 @@ class ObdAdapter(private val open: suspend () -> ObdLink) : VehicleAdapter {
         }
     }
 
-    override suspend fun disconnect() {
+    suspend fun disconnect() {
         link?.close?.invoke()
         link = null
     }
 
-    override fun observeTelemetry(): Flow<VehicleTelemetry> = flow {
+    fun observeTelemetry(): Flow<VehicleTelemetry> = flow {
         val l = link ?: throw IOException("Not connected")
         var last = VehicleTelemetry()
         var n = 0
@@ -79,8 +81,8 @@ class ObdAdapter(private val open: suspend () -> ObdLink) : VehicleAdapter {
         }
     }
 
-    private suspend fun send(l: ObdLink, cmd: String): String = try {
-        withTimeout(3_000) {
+    private suspend fun send(l: ObdLink, cmd: String, timeoutMs: Long = REPLY_TIMEOUT_MS): String = try {
+        withTimeout(timeoutMs) {
             runInterruptible(Dispatchers.IO) {
                 l.output.write("$cmd\r".toByteArray())
                 l.output.flush()
