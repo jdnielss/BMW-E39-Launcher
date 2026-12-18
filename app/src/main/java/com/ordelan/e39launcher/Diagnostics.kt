@@ -133,6 +133,8 @@ fun saveReport(context: Context, text: String): String {
                 put(MediaStore.Downloads.MIME_TYPE, "text/plain")
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             }
+            // Replace our own earlier report instead of piling up "e39-diagnostics (1).txt" copies.
+            context.contentResolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "${MediaStore.Downloads.DISPLAY_NAME}=?", arrayOf(name))
             val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             if (uri != null) {
                 context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }

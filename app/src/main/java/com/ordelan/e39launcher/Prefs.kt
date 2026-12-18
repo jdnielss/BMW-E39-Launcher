@@ -103,7 +103,12 @@ class Prefs(private val context: Context) {
     suspend fun setStartupSound(value: Boolean) = context.store.edit { it[STARTUP_SOUND] = value }
     suspend fun setFullscreen(value: Boolean) = context.store.edit { it[FULLSCREEN] = value }
     /** Starting odometer typed by the user; distance driven restarts from zero. */
-    suspend fun setOdometer(km: Double) = context.store.edit { it[ODO_BASE_KM] = km; it[ODO_METERS] = 0.0 }
+    suspend fun setOdometer(km: Double) = context.store.edit {
+        it[ODO_BASE_KM] = km
+        it[ODO_METERS] = 0.0
+        // A corrected (lower) odometer would make the old service point look like it is in the future.
+        if (km < (it[SERVICE_KM] ?: 0.0)) it.remove(SERVICE_KM)
+    }
     suspend fun setLastPosition(lat: Double, lon: Double) = context.store.edit { it[LAST_LAT] = lat; it[LAST_LON] = lon }
     suspend fun setServiceKm(km: Double) = context.store.edit { it[SERVICE_KM] = km }
     suspend fun setOdoMeters(value: Double) = context.store.edit { it[ODO_METERS] = value }

@@ -52,7 +52,8 @@ class ObdAdapter(private val open: suspend () -> ObdLink) {
         val l = open()
         try {
             listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0").forEach { send(l, it) }
-            send(l, "0100", PROTOCOL_SEARCH_TIMEOUT_MS) // wait for the protocol search here, not inside the telemetry loop
+            // Wait for the protocol search here, not inside the telemetry loop. No "41 00" reply means the ECU is off or asleep.
+            if (parsePid(send(l, "0100", PROTOCOL_SEARCH_TIMEOUT_MS), "00") == null) throw IOException("No answer from the car")
             link = l
         } catch (e: Exception) {
             l.close()

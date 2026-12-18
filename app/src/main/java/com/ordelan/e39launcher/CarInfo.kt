@@ -39,7 +39,7 @@ fun CarInfoScreen(settings: LauncherSettings, vehicle: VehicleTelemetry, trip: T
         Card("BATTERY", vehicle.batteryVoltage?.let { "%.1f".format(Locale.ROOT, it) } ?: "--", "V", batteryAlert(vehicle)),
         Card("OIL SERVICE", oil?.let { if (it < 0) "OVERDUE" else "%,.0f".format(Locale.ROOT, it) } ?: "--", if (oil == null) "set in Settings" else "km left", oil != null && oil < 0),
         Card("AVG SPEED", avgKmh(trip)?.roundToInt()?.toString() ?: "--", "km/h"),
-        Card("MAX SPEED", (trip.maxMps * 3.6f).roundToInt().toString(), "km/h"),
+        Card("MAX SPEED", trip.maxMps.takeIf { it > 0 }?.let { (it * 3.6f).roundToInt().toString() } ?: "--", "km/h"),
     )
     Column(
         Modifier.fillMaxSize().mBackground(settings).safeDrawingPadding().padding(12.dp),

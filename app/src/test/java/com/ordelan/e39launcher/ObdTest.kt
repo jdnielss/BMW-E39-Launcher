@@ -48,7 +48,7 @@ class ObdTest {
 
     @Test
     fun adapterReadsTelemetryAndOnlySendsReadQueries() = runBlocking {
-        val elm = FakeElm(mapOf("010C" to "SEARCHING...\r410C1AF8", "010D" to "410D32", "0105" to "41057B", "0142" to "41423840"))
+        val elm = FakeElm(mapOf("0100" to "4100BE3FA813", "010C" to "SEARCHING...\r410C1AF8", "010D" to "410D32", "0105" to "41057B", "0142" to "41423840"))
         val adapter = ObdAdapter { elm.link() }
         adapter.connect()
         val t = adapter.observeTelemetry().first()
@@ -64,6 +64,12 @@ class ObdTest {
         ObdAdapter { slowSearch.link() }.connect() // 3.5 s > the 3 s reply timeout: must not throw
         val slowAt = FakeElm(emptyMap(), slow = mapOf("ATZ" to 3_500L))
         assertEquals(true, runCatching { ObdAdapter { slowAt.link() }.connect() }.isFailure)
+    }
+
+    @Test
+    fun connectFailsWhenTheCarDoesNotAnswerTheFirstQuery() = runBlocking {
+        val asleep = FakeElm(mapOf("0100" to "UNABLE TO CONNECT"))
+        assertEquals(true, runCatching { ObdAdapter { asleep.link() }.connect() }.isFailure)
     }
 
     @Test

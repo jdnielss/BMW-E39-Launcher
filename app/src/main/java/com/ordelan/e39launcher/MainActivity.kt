@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,7 +82,8 @@ class MainActivity : ComponentActivity() {
             var hour by remember { mutableIntStateOf(LocalTime.now().hour) }
             LaunchedEffect(Unit) { while (true) { delay(60_000); hour = LocalTime.now().hour } }
             val systemDark = isSystemInDarkTheme()
-            val sun = TripService.lastFix?.let { sunUp(it.lat, it.lon, System.currentTimeMillis()) }
+            // derivedStateOf: lastFix changes every second, but the sun flag only at sunrise/sunset, so the whole screen is not recomposed per fix.
+            val sun by remember { derivedStateOf { hour; TripService.lastFix?.let { sunUp(it.lat, it.lon, System.currentTimeMillis()) } } }
             E39Theme(palette(settings?.theme ?: LauncherTheme.MOTORSPORT, isNight(settings?.mode ?: ThemeMode.AUTO, hour, systemDark, sun))) {
                 if (settings == null) return@E39Theme
                 val scope = rememberCoroutineScope()
